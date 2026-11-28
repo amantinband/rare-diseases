@@ -17,9 +17,13 @@ const answerBranch = () => {
   assert.ok(m, 'tools/rare.sh has an answer) branch ending in ;;');
   return m[1];
 };
-// Header names: a literal -H 'name: value', or a header file line written with printf 'name: ...' (read by curl -H @file).
+// A one-line shell function's body, so a header written by a helper the branch calls (key_hdr) is found too.
+const fnBody = (name) => (new RegExp(`\\n${name}\\(\\) \\{([^\\n]*)\\}\\n`).exec(script) ?? [])[1] ?? '';
+// Header names: a literal -H 'name: value', or a header file line written with printf 'name: ...' (read by curl -H @file),
+// in the branch or in a helper it calls.
 const headersSent = () => {
-  const b = answerBranch(); const names = new Set();
+  let b = answerBranch(); const names = new Set();
+  for (const f of ['key_hdr']) if (new RegExp(`\\b${f}\\b`).test(b)) b += '\n' + fnBody(f);
   for (const m of b.matchAll(/-H\s+['"]([A-Za-z0-9-]+):/g)) names.add(m[1].toLowerCase());
   for (const m of b.matchAll(/printf\s+['"]([A-Za-z0-9-]+):\s/g)) names.add(m[1].toLowerCase());
   names.delete('content-type');

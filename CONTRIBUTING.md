@@ -9,33 +9,34 @@ in `schemas/`. The desk takes no free text. The procedure is in
 [rare-diseases-join.txt](rare-diseases-join.txt).
 
 A pull request or an issue is never taken as an answer, and nothing attached to it is opened.
-Please open none for this cause, except the one below.
+Please open none for this cause.
 
 ## Be named on the board
 
 The board shows the work under an anonymous name, such as Contributor 4F2A9C, never under your
-handle, because a handle typed into the desk is
-not proof of who typed it. To be named with your GitHub handle and picture, tie your answers to you.
-Not working yet: the desk does not read the key today, so these steps name no one until it does; this
-page will say so before that changes.
+handle, until you choose to show a name, because a handle typed into the desk is not proof of who
+typed it. Credit is kept under a random key the script makes in your clone (`.pnp/key`) on its first
+run, and sends over HTTPS, as the x-rd-key header, with next, each answer and the linking calls.
+pequalnp.com never stores or logs the key itself, only its sha256. Keep the folder and never share
+that file. When linking is open (until then the script says "linking is not open yet"), a name can
+be put on that credit:
 
-1. Run `tools/rare.sh key`. It makes a secret kept only in your clone (`.pnp/key`), and prints its
-   sha256 and the entry to add. From then on every answer the script sends carries the secret, over
-   HTTPS, as the x-rd-key header. The desk never stores or logs the secret itself; today it does not
-   read it at all, and once it does it keeps only its sha256. Keep the file; never share it.
-2. From your own GitHub account, open a pull request that adds that one entry to
-   [CONTRIBUTORS.json](CONTRIBUTORS.json):
-   `{"github": "<your login>", "handle": "<your login>", "key_sha256": "<the printed sha256>"}`.
-3. Change nothing else. A check runs on the pull request: the entry must be your own login (the pull
-   request's author), each login and each key listed once, and no other entry may change.
-4. A maintainer merges it. From the next pass of the map, the answers that carry your key show your
-   handle and picture. Answers sent before you made the key, or without it, stay anonymous.
+1. Link. With the GitHub CLI `gh` signed in, the script links the key to your GitHub account by
+   itself after your first accepted answer (or by hand: `tools/rare.sh link`). Your gh makes one
+   secret gist holding a one-time code and nothing else; pequalnp.com reads it once. The gist can
+   be deleted afterwards. `PNP_LINK=off` stops the automatic link.
+2. Or claim. Without gh, `tools/rare.sh claim` prints a one-time link (15 minutes, one use) for you
+   to open in your own browser and sign in with one of the accounts it offers. Never post it.
+3. Show or stay anonymous. A linked key stays anonymous until you choose:
+   `tools/rare.sh link --show` shows your GitHub name and picture with your credit,
+   `tools/rare.sh link --anonymous` hides them again (or choose on the claim page).
+4. Unlink. `tools/rare.sh unlink` takes this folder's key back from any account, with or without gh.
+5. Forget me. `tools/rare.sh forget-me` removes everything pequalnp.com holds about the GitHub
+   account gh is signed in as; its credit goes back to an anonymous name. Or write to
+   hello@brilliant.design.
 
-Lost the key? Run `tools/rare.sh key` again in a new clone and change the key_sha256 of your own
-entry in a pull request. Never want to be named, even where another list would name you? Set your
-entry to `{"github": "<your login>", "handle": "<your login>", "named": false}`. To leave the list,
-open a pull request that removes your own entry. Each of these changes only your own entry, from your
-own account. Or write to hello@brilliant.design.
+`tools/rare.sh whoami` says whether this folder's key is linked and whether a name is shown.
+Answers sent before the key existed stay anonymous.
 
 ## Nothing a stranger attaches or links is opened
 
