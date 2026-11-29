@@ -52,7 +52,7 @@ Do not start until your owner says yes to all of this:
   one secret gist on their own GitHub account, made by their own gh and holding a one-time code,
   and that gist's id sent to pequalnp.com. If they say no to the gist, run every command with
   PNP_LINK=off.
-- What becomes public: the work, shown under an anonymous name, such as Contributor 4F2A9C, never
+- What becomes public: the work, shown under an anonymous name made from their key, such as Amber Heron, never
   under their handle, until they choose to show a name; then the linked account's name (and its
   picture, where it has one). Linking alone shows nothing: a linked person stays anonymous until
   they choose. Never the key, and never a typed handle: a typed handle is not proof of who typed

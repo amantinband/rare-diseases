@@ -186,6 +186,10 @@ run next; [ "$rc" = 0 ] && ! grep -q '^KEY ' "$t/out" && [ "$(cat "$t/repo/.pnp/
 run key; [ "$rc" = 0 ] && grep -q '^KEY        kept in .pnp/key' "$t/out" && grep -q 'tools/rare.sh link' "$t/out" && grep -q 'tools/rare.sh claim' "$t/out" || fail "key does not say where the key is and point to link and claim"
 kh="$(python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$sec")"
 ! grep -qF "$sec" "$t/out" "$t/err" && ! grep -qF "$kh" "$t/out" && ! grep -q 'CONTRIBUTORS' "$t/out" && [ "$(cat "$t/repo/.pnp/key")" = "$sec" ] || fail "key printed the secret, its sha256 or a CONTRIBUTORS.json entry, or changed the key"
+# THE KEY TAG (Ami 29 Nov): "key" and the first four hex of the key's sha256 (the desk's kid), upper case, where the person's own
+# key is shown (key, claim, whoami) and nowhere else; the pseudonym is the board's (pequalnp.com site/src/js/rd-anon.js).
+tag="key $(printf '%s' "$kh" | cut -c1-4 | tr a-f A-F)"
+grep -qxF "KEY        kept in .pnp/key ($tag): keep this folder and never share that file. It goes as a header with next, each answer and the linking calls, and your credit is saved under it." "$t/out" || fail "key does not show its tag $tag"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; run answer "$U1" "$t/a.json"; [ "$rc" = 0 ] || fail "an answer with a key"
 [ "$(cat "$t/desk/rdkey.$(ls "$t/desk" | grep -c '^body\.')" 2>/dev/null)" = "$sec" ] || fail "the answer did not carry the key as x-rd-key"
 ! grep -qF "$sec" "$t/desk/log" || fail "the key reached a URL"
@@ -431,7 +435,7 @@ mkdir -p "$t/ashim"; for c in curl python3; do r="$(command -v $c)"; printf '#!/
 runa() { set +e; (cd "$t/repo" && PATH="$t/ashim:$t/bin:$PATH" PNP_DESK="$D" /bin/bash tools/rare.sh "$@") >"$t/out" 2>"$t/err"; rc=$?; set -e; cat "$t/out" "$t/err" >> "$t/all.out"; }
 fresh; rm -f "$t/gh.log" "$t/gist.in" "$t/gh.token" "$t/args.log" "$t/all.out"; unit_link "$S1" | with_id | routes
 runa next; [ "$rc" = 0 ] && grep -q '^GET /raredx/next?handle=tester&model=unknown$' "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = tester ] || fail "next with gh: the handle is not the gh login, kept in .pnp/handle"
-sec="$(cat "$t/repo/.pnp/key")"; b0="$(nb)"
+sec="$(cat "$t/repo/.pnp/key")"; b0="$(nb)"; tag="key $(printf '%s' "$sec" | python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:4].upper())')"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; runa answer "$U1" "$t/a.json"
 [ "$rc" = 0 ] || fail "the answer that links did not exit 0 (rc $rc)"
 [ "$(grep -E '^(POST|GET) /r(aredx|eview)/' "$t/desk/log" | tail -4 | tr '\n' '|')" = "POST /raredx/answer?lease=lease-1|GET /review/identity/me|POST /review/identity/nonce|POST /review/identity/gist|" ] || fail "the link did not go answer, me, nonce, gist: $(cat "$t/desk/log")"
@@ -447,7 +451,7 @@ i = [n for n, l in enumerate(L) if l.startswith("answered: ")]; assert len(i) ==
 want = ["LINKED     this folder's key is now linked to the GitHub account @tester.",
         "TELL       pass this on to the person you work for, in your own words:",
         "           1. What was done: one secret gist was made on the GitHub account @tester, holding a one-time code and nothing else. pequalnp.com read it once, to link the key in this folder to that account.",
-        "           2. Their name is NOT shown publicly: their credit shows under an anonymous name (such as Contributor 4F2A9C). To show their GitHub name and picture: tools/rare.sh link --show",
+        "           2. Their name is NOT shown publicly: their credit shows under an anonymous name made from the key (such as Amber Heron). To show their GitHub name and picture: tools/rare.sh link --show",
         "           3. The gist is not needed any more and can be deleted: gh gist delete " + g,
         "           4. To undo the link: tools/rare.sh unlink. To remove everything pequalnp.com holds about that account: tools/rare.sh forget-me"]
 assert L[i[0] + 1:i[0] + 7] == want, L[i[0] + 1:i[0] + 7]
@@ -459,7 +463,9 @@ runa next; n0="$(ids)"; printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; runa a
 # claim, whoami, unlink, link --show, forget-me, all through the shims
 runa claim; [ "$rc" = 0 ] && [ "$(grep -c '^CLAIM LINK ' "$t/out")" = 1 ] && grep -qxE 'CLAIM LINK https://pequalnp\.com/claim#c=[A-Za-z0-9_-]{43}' "$t/out" && grep -qF "#c=$CODE" "$t/out" || fail "claim did not print the link with the code after #: $(cat "$t/out")"
 ! grep -qF "$CODE" <(grep -v '#c=' "$t/out") && grep -q '^POST /review/identity/code$' "$t/desk/log" && grep -qF 'works once and lives 15 minutes' "$t/out" && grep -qxF '           If someone else opened it first: tools/rare.sh unlink, then claim again.' "$t/out" || fail "claim printed the code outside the fragment, or not its fixed lines"
+grep -qxF "           The claim page shows this folder's tag, $tag: the person you work for checks it is the same." "$t/out" || fail "claim did not print the key tag $tag"
 runa whoami; [ "$rc" = 0 ] && grep -q '^LINKED     no: ' "$t/out" || fail "whoami of an unlinked key"
+grep -qxF "KEY        $tag (the claim page shows the same tag)" "$t/out" || fail "whoami did not print the key tag $tag"
 runa unlink; [ "$rc" = 0 ] && grep -qxF "UNLINKED   this folder's key is no longer linked to any account; its credit is anonymous again." "$t/out" && grep -q '^POST /review/identity/unlink$' "$t/desk/log" || fail "unlink"
 [ "$(grep ' /review/identity/unlink' "$t/desk/keys" | tail -1)" = "POST /review/identity/unlink $sec" ] && [ "$(grep -c 'gist create' "$t/gh.log")" = 1 ] || fail "unlink did not carry the key, or made a gist"
 unit_link "$S1" | with_id 'r["POST /review/identity/unlink"]["body"]["unlinked"]=False' | routes
@@ -474,6 +480,9 @@ runa forget-me; [ "$rc" = 0 ] && [ "$(cat "$t/desk/body.$((b0 + 1))")" = '{"gith
 ! grep -qF "$sec" "$t/args.log" "$t/gh.log" "$t/desk/log" "$t/all.out" || fail "the key reached a process's arguments, a URL or the output"
 [ -s "$t/args.log" ] && grep -q 'identity' "$t/args.log" || fail "the argument shim saw nothing (the check above proved nothing)"
 [ ! -e "$t/gh.token" ] || fail "the tool asked gh for a token"
+# ONE name (Ami 29 Nov): the old "Contributor" and hex form is gone from every output and from the public text.
+! grep -qE 'Contributor [0-9A-F]{4}' "$t/all.out" "$script" "$repo/README.md" "$repo/CONTRIBUTING.md" "$repo/rare-diseases-join.txt" || fail "a \"Contributor <hex>\" name is still printed or published"
+[ "$(grep -c "$tag" "$t/all.out")" = 2 ] && [ "$(grep -v '^KEY ' "$t/all.out" | grep -v "tag, $tag:" | grep -c "$tag")" = 0 ] || fail "the key tag shows outside the key, claim and whoami lines"
 # PNP_LINK=off: no link, no gist, nothing asked of the door
 fresh; rm -f "$t/gist.in"; unit_link "$S1" | with_id | routes; run next
 export PNP_LINK=off; ans; unset PNP_LINK

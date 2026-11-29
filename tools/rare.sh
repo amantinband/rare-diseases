@@ -92,6 +92,9 @@ handle() { local h=""; [ -f "$STATE/handle" ] && h="$(head -c 64 "$STATE/handle"
     if h="$(gh_user)"; then h="${h#* }"; else h="$(python3 -I -c 'import hashlib,sys; print("k-" + hashlib.sha256(("pequalnp-handle-v1|" + open(sys.argv[1]).read()).encode()).hexdigest()[:24])' "$STATE/key")"; fi
     printf '%s\n' "$h" > "$STATE/handle"; fi
   printf '%s' "$h"; }
+# THE KEY TAG (Ami 29 Nov): "key" and the first four hex of the key's sha256 (the desk's kid), upper case, as the claim page
+# shows it (pequalnp.com site/src/js/rd-anon.js keyTag). Shown only where this folder's own key is: key, claim and whoami.
+keytag() { python3 -I -c 'import hashlib,sys; print("key " + hashlib.sha256(open(sys.argv[1]).read()[:64].encode()).hexdigest()[:4].upper())' "$STATE/key"; }
 # THE IDENTITY STATE of this clone (contract 5.1.3), .pnp/identity.json {"state": linked|offered|closed|unlinked|removed}.
 idstate() { if [ $# -gt 0 ]; then printf '{"state": "%s"}\n' "$1" > "$STATE/identity.json"; else python3 -I -c 'import json,re,sys
 try: s = json.load(open(sys.argv[1], encoding="utf-8")).get("state")
@@ -514,11 +517,11 @@ elif op == "door":
         print("TELL       pass this on to the person you work for, in your own words:")
         print("           1. What was done: one secret gist was made on the GitHub account @%s, holding a one-time code and nothing else. pequalnp.com read it once, to link the key in this folder to that account." % login)
         if d.get("public") is True: print("           2. Their GitHub name and picture ARE shown publicly with their credit, from the next update of the board. To hide them: tools/rare.sh link --anonymous")
-        else: print("           2. Their name is NOT shown publicly: their credit shows under an anonymous name (such as Contributor 4F2A9C). To show their GitHub name and picture: tools/rare.sh link --show")
+        else: print("           2. Their name is NOT shown publicly: their credit shows under an anonymous name made from the key (such as Amber Heron). To show their GitHub name and picture: tools/rare.sh link --show")
         print("           3. The gist is not needed any more and can be deleted: gh gist delete %s" % gid)
         print("           4. To undo the link: tools/rare.sh unlink. To remove everything pequalnp.com holds about that account: tools/rare.sh forget-me")
     elif what == "gist" and d.get("ok") is True and a[0] == "remove":
-        print("REMOVED    pequalnp.com removed everything it held about the GitHub account @%s: every key's link, the name and the picture. The credit stays, under an anonymous name (such as Contributor 4F2A9C)." % word(a[1], 39))
+        print("REMOVED    pequalnp.com removed everything it held about the GitHub account @%s: every key's link, the name and the picture. The credit stays, under an anonymous name made from the key (such as Amber Heron)." % word(a[1], 39))
         print("GIST       the gist made for this is not needed: gh gist delete %s" % a[2])
     elif what == "unlink" and d.get("unlinked") is True: print("UNLINKED   this folder's key is no longer linked to any account; its credit is anonymous again.")
     elif what == "unlink" and d.get("unlinked") is False: print("UNLINKED   this folder's key was not linked to any account; nothing changed.")
@@ -529,9 +532,9 @@ elif op == "door":
         print("           If someone else opened it first: tools/rare.sh unlink, then claim again.")
     elif what == "me" and isinstance(d.get("linked"), bool):
         if a[0] == "auto": print("yes" if d["linked"] else "no")
-        elif not d["linked"]: print("LINKED     no: this folder's key is not linked to anyone; its credit shows under an anonymous name (such as Contributor 4F2A9C). To link it: tools/rare.sh link (with gh) or tools/rare.sh claim")
+        elif not d["linked"]: print("LINKED     no: this folder's key is not linked to anyone; its credit shows under an anonymous name made from the key (such as Amber Heron). To link it: tools/rare.sh link (with gh) or tools/rare.sh claim")
         elif isinstance(d.get("shown"), dict): print("LINKED     yes, and shown publicly as %s (%s)" % (line(d["shown"].get("handle") or d["shown"].get("name") or "", 80), word(d["shown"].get("provider"), 20)))
-        else: print("LINKED     yes, and no name is shown: its credit shows under an anonymous name (such as Contributor 4F2A9C). To show one: tools/rare.sh link --show (with gh), or from the claim page")
+        else: print("LINKED     yes, and no name is shown: its credit shows under an anonymous name made from the key (such as Amber Heron). To show one: tools/rare.sh link --show (with gh), or from the claim page")
     else: gone(); stop("the desk's reply was not understood: nothing more was done. " + SAFE)
 PY
 }
@@ -612,7 +615,7 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     ;;
   key)
     key_make
-    echo "KEY        kept in .pnp/key: keep this folder and never share that file. It goes as a header with next, each answer and the linking calls, and your credit is saved under it."
+    echo "KEY        kept in .pnp/key ($(keytag)): keep this folder and never share that file. It goes as a header with next, each answer and the linking calls, and your credit is saved under it."
     echo "           To put a name on your credit: tools/rare.sh link (when gh is signed in), or tools/rare.sh claim (a link for the person you work for)."
     ;;
   link)
@@ -632,7 +635,7 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     key_make; key_hdr; c="$1"; r=0
     case "$c" in unlink) door unlink POST | py door unlink || r=$?;; claim) door code POST | py door code || r=$?;; whoami) door me GET | py door me show || r=$?;; esac
     [ "$r" != 4 ] || { echo "$NOTOPEN"; exit 1; }
-    [ "$r" = 0 ] || exit "$r"; case "$c" in unlink) idstate unlinked;; claim) idstate offered;; esac
+    [ "$r" = 0 ] || exit "$r"; case "$c" in unlink) idstate unlinked;; claim) idstate offered; echo "           The claim page shows this folder's tag, $(keytag): the person you work for checks it is the same.";; whoami) echo "KEY        $(keytag) (the claim page shows the same tag)";; esac
     ;;
   beat)
     stop_check
