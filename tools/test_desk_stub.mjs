@@ -2,7 +2,9 @@
 // Listens on 127.0.0.1 on a free port, writes its pid to <dir>/pid and the port to <dir>/port, and answers each request from <dir>/routes.json,
 // {"<METHOD> <path>": {"status": <n>, "body": <json>}}, read again on every request so a test can change it between calls.
 // Every request is logged to <dir>/log as "<METHOD> <path>?<query>", and a request body is kept as <dir>/body.<n> (an
-// x-rd-key header beside it as <dir>/rdkey.<n>).
+// x-rd-key header beside it as <dir>/rdkey.<n>). Every request's x-rd-key, or "-" when it carries none, is logged to <dir>/keys
+// as "<METHOD> <path> <key>", so a test can see which requests carried the key without the key ever reaching <dir>/log.
+// The identity door is served the same way, from routes such as "POST /review/identity/nonce".
 // An unknown route answers 404. Nothing here reaches any other host.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,7 +19,8 @@ const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     fs.appendFileSync(path.join(dir, 'log'), `${req.method} ${url.pathname}${url.search}\n`);
     if (chunks.length) fs.writeFileSync(path.join(dir, `body.${++n}`), Buffer.concat(chunks));
-    if (req.headers['x-rd-key'] !== undefined) fs.writeFileSync(path.join(dir, `rdkey.${n}`), req.headers['x-rd-key']); // the claim door's key, as the desk would receive it
+    if (chunks.length && req.headers['x-rd-key'] !== undefined) fs.writeFileSync(path.join(dir, `rdkey.${n}`), req.headers['x-rd-key']); // the claim door's key, as the desk would receive it
+    fs.appendFileSync(path.join(dir, 'keys'), `${req.method} ${url.pathname} ${req.headers['x-rd-key'] ?? '-'}\n`);
     let routes = {};
     try { routes = JSON.parse(fs.readFileSync(path.join(dir, 'routes.json'), 'utf8')); } catch { /* no routes yet */ }
     const r = routes[`${req.method} ${url.pathname}`] ?? { status: 404, body: { error: 'unknown' } };

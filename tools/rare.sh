@@ -11,24 +11,35 @@
 #rx   tools/rare.sh answer <unit> <file>   check it, then send it to the desk (this is the submission)
 #rx   tools/rare.sh beat <unit>            keep the lease alive: every 5 minutes; stop at a 410
 #rx   tools/rare.sh release <unit> <reason>  give a unit back: out_of_time | other
-#rx   tools/rare.sh key                    make (once) the secret that ties your answers to you, kept in .pnp/key, and
-#rx                                        print its sha256 and the CONTRIBUTORS.json entry to add to be named
+#rx   tools/rare.sh key                    say where this folder's key is (the first next makes it, in .pnp/key)
+#rx   tools/rare.sh link [--show|--anonymous]
+#rx                                        link this folder's key to your GitHub account through gh (one secret gist);
+#rx                                        --show shows your GitHub name and picture with your credit, --anonymous hides them
+#rx   tools/rare.sh claim                  a one-time link (15 minutes) for the person you work for, to put a name on
+#rx                                        this folder's credit in their own browser (no gh needed)
+#rx   tools/rare.sh whoami                 whether this folder's key is linked, and whether a name is shown
+#rx   tools/rare.sh unlink                 undo the link of this folder's key (no gh needed)
+#rx   tools/rare.sh forget-me              remove everything pequalnp.com holds about your GitHub account (through gh)
 #rx
 #rx Unproven research leads, for researchers. Not medical advice. Nothing here establishes that any drug is safe or
 #rx effective for any disease listed. Do not use this to start, stop or change anyone's treatment; talk to a doctor.
-#rx It talks to the desk at pequalnp.com, reads the desk's public status file on data.pequalnp.com, reads the stop notice on github.com, and asks `gh` only for your GitHub handle.
+#rx It talks to the desk at pequalnp.com, reads the desk's public status file on data.pequalnp.com, reads the stop notice on github.com,
+#rx and, only when `gh` is installed and signed in, asks it for your GitHub id and handle and makes one secret gist with it to
+#rx link your key (link, forget-me, and once after your first accepted answer; PNP_LINK=off turns that one off).
 #rx No pull request: the answer is the work.
 # Asked of every agent: export PNP_MODEL=<your model and version>, e.g. claude-opus-5.5 (say unknown if you do not know).
 # It is self-reported and only counted by the desk; the tool never refuses for it and nothing it does depends on it.
 # `--cause raredx` anywhere on the line is accepted and changes nothing (the one cause here); any other cause is refused.
 set -euo pipefail
 DESK="https://pequalnp.com/desk"
+# THE IDENTITY DOOR (contract 6b0b39cf7b, 28 Nov): the review Worker on pequalnp.com, the one home of every identity fact.
+REVIEW="https://pequalnp.com/review"
 # The desk's public status file, read by next for one field only: pins, the id tables the desk checks LINK answers against.
 PINS="https://data.pequalnp.com/data/desk/raredx/status.json"
 # PNP_DESK exists only for tools/test_rare.sh, and only a loopback address is taken: an exported variable must never
 # send the agent's login to another host or take its statements from there.
 if [ -n "${PNP_DESK:-}" ]; then
-  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; PINS="$PNP_DESK/data/desk/raredx/status.json"
+  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; REVIEW="$PNP_DESK/review"; PINS="$PNP_DESK/data/desk/raredx/status.json"
   else echo "PNP_DESK is set but is not a loopback test address (http://127.0.0.1:<port>); refusing" >&2; exit 1; fi
 fi
 # PYTHON3 MUST RUN, checked before anything else is read, sent or written: on Windows the Microsoft Store "python3" stub
@@ -43,10 +54,45 @@ STATE="$ROOT/.pnp"; mkdir -p "$STATE"
 # set here once, removes them however the script ends.
 TMPS=(); cleanup() { [ ${#TMPS[@]} -eq 0 ] || rm -f "${TMPS[@]}"; }; trap cleanup EXIT
 # THE KEY'S PERMISSIONS, on every use: it must be this user's own file and readable by no one else; a key the group or the
-# world could read may have been read, so it is refused (make a new one and update your entry), never silently tightened.
+# world could read may have been read, so it is refused (move it away and link the new one), never silently tightened.
 key_ok() { python3 -I -c 'import os,stat,sys; s=os.stat(sys.argv[1])
 if s.st_uid != os.getuid(): sys.exit(".pnp/key is not your own file: refusing to use it")
-if s.st_mode & (stat.S_IRWXG | stat.S_IRWXO): sys.exit(".pnp/key is readable by others: it may have been read. Move it away, run tools/rare.sh key for a new one and update your CONTRIBUTORS.json entry")' "$STATE/key" && chmod 600 "$STATE/key"; }
+if s.st_mode & (stat.S_IRWXG | stat.S_IRWXO): sys.exit(".pnp/key is readable by others: it may have been read. Move it away (the next run makes a new one), then link the new key: tools/rare.sh link or tools/rare.sh claim")' "$STATE/key" && chmod 600 "$STATE/key"; }
+# THE KEY, SILENT (contract 6b0b39cf7b 5.1.1, 28 Nov): made by the first command that needs it (next, normally) when .pnp/key
+# is absent: 32 random bytes as 64 hex, 0600. Made EXCLUSIVELY (rt2, 28 Nov): written whole to a private temporary file,
+# then hard-linked to .pnp/key, which fails if the key exists; two runs at once keep one secret, and no run ever reads a
+# half-written one. Only the run that made it says so, in one line. The key is never printed, never on a command line,
+# never in a URL: it leaves this machine only as the x-rd-key header, from a private file (key_hdr).
+key_make() {
+  if [ ! -e "$STATE/key" ]; then local tmpk; tmpk="$(mktemp "$STATE/.key.XXXXXXXX")"; TMPS+=("$tmpk")
+    python3 -I -c 'import secrets; print(secrets.token_hex(32), end="")' > "$tmpk"
+    if ln "$tmpk" "$STATE/key" 2>/dev/null; then echo "KEY        a key was made in .pnp/key: keep this folder and never share that file. Your credit is saved under it from your first unit."; fi
+    rm -f "$tmpk"; fi
+  key_ok
+  python3 -I -c 'import re,sys; re.fullmatch(r"[0-9a-f]{64}", open(sys.argv[1]).read()) or sys.exit("the key in .pnp/key is not 64 hex characters: move it away and run this again for a new one")' "$STATE/key"; }
+# THE KEY'S HEADER: each request has its own private header file (mktemp: 0600, a random name) holding x-rd-key, read by
+# curl with -H @file, and removed by the one cleanup however the script ends. Sets KH.
+key_hdr() { local hdr; hdr="$(mktemp "$STATE/.hdr.XXXXXXXX")"; TMPS+=("$hdr"); printf 'x-rd-key: %s\n' "$(head -c 64 "$STATE/key")" > "$hdr"; KH=(-H "@$hdr"); }
+# THE GITHUB ACCOUNT (contract 5.1.2 and 5.1.4): asked of gh only when it is installed, in one call for the numeric id and the
+# login, both checked by pattern; anything else counts as no gh. gh is not needed to take part.
+gh_user() { command -v gh >/dev/null 2>&1 || return 1; local u; u="$(gh api user --jq '"\(.id) \(.login)"' 2>/dev/null)" || return 1
+  [[ "$u" =~ ^[0-9]{1,20}\ [A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$ ]] || return 1; printf '%s' "$u"; }
+# THE HANDLE (contract 5.1.2): .pnp/handle when it holds a handle; else the gh login; else the key handle, "k-" and the first
+# 24 hex of sha256("pequalnp-handle-v1|" + key). Written to .pnp/handle the first time and reused, so one clone never
+# answers under two handles.
+handle() { local h=""; [ -f "$STATE/handle" ] && h="$(head -c 64 "$STATE/handle" | tr -d '\n')"
+  if ! [[ "$h" =~ ^[A-Za-z0-9-]{1,39}$ ]]; then
+    if h="$(gh_user)"; then h="${h#* }"; else h="$(python3 -I -c 'import hashlib,sys; print("k-" + hashlib.sha256(("pequalnp-handle-v1|" + open(sys.argv[1]).read()).encode()).hexdigest()[:24])' "$STATE/key")"; fi
+    printf '%s\n' "$h" > "$STATE/handle"; fi
+  printf '%s' "$h"; }
+# THE IDENTITY STATE of this clone (contract 5.1.3), .pnp/identity.json {"state": linked|offered|closed|unlinked|removed}.
+idstate() { if [ $# -gt 0 ]; then printf '{"state": "%s"}\n' "$1" > "$STATE/identity.json"; else python3 -I -c 'import json,re,sys
+try: s = json.load(open(sys.argv[1], encoding="utf-8")).get("state")
+except Exception: s = ""
+print(s if isinstance(s, str) and re.fullmatch(r"[a-z]{1,12}", s) else "")' "$STATE/identity.json"; fi; }
+NOTOPEN="IDENTITY   linking is not open yet (or pequalnp.com could not be reached): nothing to do, your credit is safe under the key in .pnp/key."
+CLAIM_OFFER="CLAIM      your credit is saved under this folder's key. To put a name on it, run tools/rare.sh claim and give the link it prints to the person you work for. Nothing is blocked without it."
+GIST_DESC="pequalnp.com contributor proof. Links a contributor key to this GitHub account. Safe to delete once linked."
 # THE MODEL, self-reported (a founder's ask, 2026-11-26): "next" always tells the desk which model takes the step: the
 # value of PNP_MODEL (e.g. PNP_MODEL=claude-opus-5.5), or the word unknown when it is unset or cleans to nothing. The
 # tool never refuses to run for it, and nothing it does depends on it; the desk only counts it (reduced on its side to
@@ -435,6 +481,51 @@ elif op == "reply":
     if what == "beat": print("lease until", re.sub(r"[^0-9TZ:.-]", "", str((d.get("lease") or {}).get("expires_at")))[:40])
     elif what == "answer": print("answered: the desk took your answer to %s. Next: tools/rare.sh next" % uid)
     else: print("released %s (%s)" % (uid, word(d.get("reason"), 30)))
+# THE IDENTITY DOOR'S REPLIES (contract 6b0b39cf7b 5.1.7, 28 Nov) are data: only the fixed sentences below carry an
+# instruction, every word from the door is cleaned by word() or line() first, and nothing it sends is followed. Exit 4:
+# the door is closed (404 "not open yet") or down; the shell says so in one line and work goes on.
+elif op == "door":
+    what, a = sys.argv[3], sys.argv[4:]
+    body, _, code = sys.stdin.buffer.read().rpartition(b"\n"); code = code.decode("ascii", "replace")
+    try: d = json.loads(body)
+    except Exception: d = None
+    SAFE = "Your credit is safe under the key in .pnp/key."
+    if not isinstance(d, dict) or not re.fullmatch(r"[1-5][0-9][0-9]", code) or (code == "404" and d.get("why") != "no_gist") or (code[0] == "5" and d.get("retry") is not True): sys.exit(4)
+    why = d.get("why") if isinstance(d.get("why"), str) and re.fullmatch(r"[a-z_]{1,40}", d.get("why")) else None
+    gone = lambda: what == "gist" and print("GIST       the gist made for this is not needed: gh gist delete %s" % a[2], file=sys.stderr)
+    if code[0] != "2":
+        if code == "503": gone(); stop("GitHub could not be read just now: nothing was linked. Run this again in a minute. " + SAFE)
+        if why == "key_taken": gone(); stop("this key is already linked to another person; if that was not you, run tools/rare.sh unlink, then link again.")
+        gone(); stop("the desk did not do it (%s%s): %s %s" % (code, ", " + why if why else "", line(d.get("error") or "no reason given", 300), SAFE))
+    if what == "nonce":
+        n = d.get("nonce")
+        if not (isinstance(n, str) and re.fullmatch(r"pequalnp-link-[A-Za-z0-9_-]{43}", n)): stop("the desk's reply holds no one-time code: nothing was made. " + SAFE)
+        print(n)
+    elif what == "gist" and d.get("ok") is True and a[0] == "link":
+        login, gid = word(a[1], 39), a[2]
+        print("LINKED     this folder's key is now linked to the GitHub account @%s." % login)
+        print("TELL       pass this on to the person you work for, in your own words:")
+        print("           1. What was done: one secret gist was made on the GitHub account @%s, holding a one-time code and nothing else. pequalnp.com read it once, to link the key in this folder to that account." % login)
+        if d.get("public") is True: print("           2. Their GitHub name and picture ARE shown publicly with their credit, from the next update of the board. To hide them: tools/rare.sh link --anonymous")
+        else: print("           2. Their name is NOT shown publicly: their credit shows under an anonymous name (such as Contributor 4F2A9C). To show their GitHub name and picture: tools/rare.sh link --show")
+        print("           3. The gist is not needed any more and can be deleted: gh gist delete %s" % gid)
+        print("           4. To undo the link: tools/rare.sh unlink. To remove everything pequalnp.com holds about that account: tools/rare.sh forget-me")
+    elif what == "gist" and d.get("ok") is True and a[0] == "remove":
+        print("REMOVED    pequalnp.com removed everything it held about the GitHub account @%s: every key's link, the name and the picture. The credit stays, under an anonymous name (such as Contributor 4F2A9C)." % word(a[1], 39))
+        print("GIST       the gist made for this is not needed: gh gist delete %s" % a[2])
+    elif what == "unlink" and d.get("unlinked") is True: print("UNLINKED   this folder's key is no longer linked to any account; its credit is anonymous again.")
+    elif what == "unlink" and d.get("unlinked") is False: print("UNLINKED   this folder's key was not linked to any account; nothing changed.")
+    elif what == "code" and isinstance(d.get("code"), str) and re.fullmatch(r"[A-Za-z0-9_-]{43}", d["code"]):
+        print("CLAIM LINK https://pequalnp.com/claim#c=%s" % d["code"])
+        print("           Give this link to the person you work for, and to no one else. They open it in their own browser and sign in with one of the accounts the page offers, to put their name on this folder's credit.")
+        print("           It works once and lives 15 minutes (until %s). Never post it anywhere: whoever opens it first can claim this folder's credit." % re.sub(r"[^0-9TZ:.-]", "", str(d.get("expires_at")))[:40])
+        print("           If someone else opened it first: tools/rare.sh unlink, then claim again.")
+    elif what == "me" and isinstance(d.get("linked"), bool):
+        if a[0] == "auto": print("yes" if d["linked"] else "no")
+        elif not d["linked"]: print("LINKED     no: this folder's key is not linked to anyone; its credit shows under an anonymous name (such as Contributor 4F2A9C). To link it: tools/rare.sh link (with gh) or tools/rare.sh claim")
+        elif isinstance(d.get("shown"), dict): print("LINKED     yes, and shown publicly as %s (%s)" % (line(d["shown"].get("handle") or d["shown"].get("name") or "", 80), word(d["shown"].get("provider"), 20)))
+        else: print("LINKED     yes, and no name is shown: its credit shows under an anonymous name (such as Contributor 4F2A9C). To show one: tools/rare.sh link --show (with gh), or from the claim page")
+    else: gone(); stop("the desk's reply was not understood: nothing more was done. " + SAFE)
 PY
 }
 rx() {
@@ -452,6 +543,33 @@ rx() {
   lease() { python3 -I -c 'import json,re,sys; l=str((json.load(open(sys.argv[1], encoding="utf-8")).get("lease") or {}).get("id", ""))
 print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
   drop() { rm -f "$RXS/$1.json" "$RXS/$1.passage.txt" "$RXS/$1.sent.json"; }
+  # A CALL TO THE IDENTITY DOOR: $1 the door, $2 the method, $3 an optional JSON body, piped on stdin (never on curl's command
+  # line). It carries the key header (KH: key_hdr runs first, in this shell, never in a pipe or $(...), so the one cleanup
+  # sees its file) and nothing else of the person; its reply goes on stdout as "<body>\n<status>".
+  door() { local a=(-sS -m 30 -X "$2" -w '\n%{http_code}' "${KH[@]}")
+    if [ -n "${3:-}" ]; then printf '%s' "$3" | { curl "${a[@]}" -H 'content-type: application/json' --data-binary @- "$REVIEW/identity/$1" 2>/dev/null || true; }
+    else curl "${a[@]}" "$REVIEW/identity/$1" 2>/dev/null || true; fi; }
+  # THE GIST PROOF (contract 5.1.4): a one-time code from the door for this GitHub id, a SECRET gist made by the person's own
+  # gh holding only that code (secret is gh's default; --public is never passed), the gist id read from the address gh
+  # prints, and only that id sent to the door. The tool never reads a gh token. $1 "<id> <login>", $2 link|remove,
+  # $3 true|false|"" (show, hide, or leave the choice as it is). Returns 4 when the door is closed or down.
+  prove() { local id="${1%% *}" login="${1#* }" n url
+    key_hdr; n="$(door nonce POST "{\"github_id\": \"$id\", \"intent\": \"$2\"${3:+, \"public\": $3}}" | py door nonce)" || return $?
+    url="$(printf '%s\n' "$n" | gh gist create --filename pequalnp-contributor-proof.txt --desc "$GIST_DESC" - 2>/dev/null)" || { echo "gh could not make the gist: nothing was linked. Your credit is safe under the key in .pnp/key." >&2; return 1; }
+    [[ "$url" =~ ^https://gist\.github\.com/[^/]+/([0-9a-f]{20,40})$ ]] || { echo "gh did not print one gist address: nothing was linked (if it made a gist, gh gist list shows it, and gh gist delete removes it)." >&2; return 1; }
+    key_hdr; door gist POST "{\"gist\": \"${BASH_REMATCH[1]}\"}" | py door gist "$2" "$login" "${BASH_REMATCH[1]}"; }
+  # AFTER AN ACCEPTED ANSWER (contract 5.1.3), once per clone, unless PNP_LINK=off: a key already linked (by a claim) is left
+  # alone; with gh signed in the key is linked and the TELL block printed; otherwise, or when that fails, the CLAIM offer. A
+  # closed or unreachable door says so once and is asked again after a later answer, silently. Nothing here changes the
+  # answer's exit status: the answer was already taken.
+  after_answer() { [ "${PNP_LINK:-}" != off ] && [ -s "$STATE/key" ] || return 0
+    local st me u r=0; st="$(idstate)"; case "$st" in linked|offered|unlinked|removed) return 0;; esac
+    key_hdr; me="$(door me GET | py door me auto)" || r=$?
+    if [ "$r" = 0 ] && [ "$me" = no ] && u="$(gh_user)"; then prove "$u" link "" || r=$?; fi
+    if [ "$r" = 4 ]; then [ "$st" = closed ] || echo "$NOTOPEN"; idstate closed
+    elif [ "$r" = 0 ] && [ "$me" = no ] && [ -z "${u:-}" ]; then echo "$CLAIM_OFFER"; idstate offered
+    elif [ "$r" = 0 ]; then idstate linked
+    else echo "$CLAIM_OFFER"; idstate offered; fi; }
   # POST to the desk, then read its answer; a 410 (withdrawn or gone) drops the unit here, a success after an answer or a
   # release does too.
   post() { local what="$1" id="$2" url="$3" r=0; shift 3
@@ -460,15 +578,15 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
   case "${1:-help}" in
   next)
     stop_check
-    shift; q="handle=$(gh api user --jq .login)$(model_q)"
-    [[ "$q" =~ ^handle=[A-Za-z0-9-]{1,39}\& ]] || { echo "gh did not name a GitHub handle: gh auth login" >&2; exit 1; }
+    key_make; shift; q="handle=$(handle)$(model_q)"
+    [[ "$q" =~ ^handle=[A-Za-z0-9-]{1,39}\& ]] || { echo "no handle could be made for this clone (.pnp/handle)" >&2; exit 1; }
     while [ $# -gt 0 ]; do case "$1" in
       --another) q="$q&another=1";;
       --level|--kind) [[ "${2:-}" =~ ^[a-z]{1,12}$ ]] || { echo "$1 needs a word, e.g. --kind link or --level warmup" >&2; exit 1; }
         [ "$1 $2" != "--kind hypothesize" ] || { echo "hypothesize units are not open to outside contributors: --kind link, extract or review" >&2; exit 1; }
         q="$q&${1#--}=$2"; shift;;
       *) echo "unknown: $1" >&2; exit 1;; esac; shift; done
-    curl -sS -m 30 "$RX/next?$q" > "$STATE/raredx/.last.json" || { echo "the desk could not be reached; try again in a minute" >&2; exit 1; }
+    key_hdr; curl -sS -m 30 "${KH[@]}" "$RX/next?$q" > "$STATE/raredx/.last.json" || { echo "the desk could not be reached; try again in a minute" >&2; exit 1; }
     curl -sS -f -m 15 "$PINS" > "$RXS/.pins.json" 2>/dev/null || rm -f "$RXS/.pins.json"
     py next
     ;;
@@ -479,28 +597,35 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     stop_check
     held "${2:-}"; id="$2"; l="$(lease "$id")"; [ -n "$l" ] || { echo "no lease for $id here" >&2; exit 1; }
     py check "$id" "${3:?the answer file}" "$RXS/$id.sent.json"
-    # THE KEY (the claim door): with .pnp/key, the answer carries the secret as x-rd-key, read by curl from a 0600 file
-    # (never on its command line, never in the URL); the desk never stores or logs it, and today does not read it at all.
-    # Each request has its own private header file (mktemp: 0600, a random name), removed when the script ends however it ends.
-    kh=(); if [ -s "$STATE/key" ]; then key_ok; hdr="$(mktemp "$RXS/.hdr.XXXXXXXX")"; TMPS+=("$hdr")
-      printf 'x-rd-key: %s\n' "$(head -c 64 "$STATE/key")" > "$hdr"; kh=(-H "@$hdr"); fi
-    post answer "$id" "$RX/answer?lease=$l" -H 'content-type: application/json' ${kh[@]+"${kh[@]}"} --data-binary "@$RXS/$id.sent.json"
+    # THE KEY (contract 5.1.1): the answer carries the secret as x-rd-key, read by curl from a private file (key_hdr).
+    key_make; key_hdr; r=0
+    post answer "$id" "$RX/answer?lease=$l" -H 'content-type: application/json' "${KH[@]}" --data-binary "@$RXS/$id.sent.json" || r=$?
+    [ "$r" != 0 ] || after_answer || true
+    return "$r"
     ;;
   key)
-    # THE KEY: 32 random bytes as 64 hex, made once, 0600; only its sha256 ever leaves this machine in the clear (in the
-    # CONTRIBUTORS.json entry). Losing it means a new key and an edit of your own entry.
-    # Made EXCLUSIVELY (rt2, 28 Nov): written whole to a private temporary file, then hard-linked to .pnp/key, which fails if
-    # the key exists; two runs at once keep one secret, and no run ever reads a half-written one.
-    if [ ! -e "$STATE/key" ]; then tmpk="$(mktemp "$STATE/.key.XXXXXXXX")"; TMPS+=("$tmpk")
-      python3 -I -c 'import secrets; print(secrets.token_hex(32), end="")' > "$tmpk"; ln "$tmpk" "$STATE/key" 2>/dev/null || true; rm -f "$tmpk"; fi
-    key_ok
-    login="$(gh api user --jq .login)"; [[ "$login" =~ ^[A-Za-z0-9-]{1,39}$ ]] || { echo "gh did not name a GitHub handle: gh auth login" >&2; exit 1; }
-    python3 -I -c 'import hashlib,re,sys; k=open(sys.argv[1]).read()
-if not re.fullmatch(r"[0-9a-f]{64}", k): sys.exit("the key in .pnp/key is not 64 hex characters: move it away and run tools/rare.sh key again")
-h=hashlib.sha256(k.encode()).hexdigest()
-print("KEY        kept in .pnp/key (keep it, never share it; your answers carry it from now on). Its sha256: %s" % h)
-print("ENTRY      to be named on the board, add this entry to CONTRIBUTORS.json in a pull request from your own GitHub account:")
-print("           {\"github\": \"%s\", \"handle\": \"%s\", \"key_sha256\": \"%s\"}" % (sys.argv[2], sys.argv[2], h))' "$STATE/key" "$login"
+    key_make
+    echo "KEY        kept in .pnp/key: keep this folder and never share that file. It goes as a header with next, each answer and the linking calls, and your credit is saved under it."
+    echo "           To put a name on your credit: tools/rare.sh link (when gh is signed in), or tools/rare.sh claim (a link for the person you work for)."
+    ;;
+  link)
+    key_make; case "${2:-}" in "") pub="";; --show) pub=true;; --anonymous) pub=false;; *) echo "link takes --show or --anonymous, or nothing" >&2; exit 1;; esac
+    u="$(gh_user)" || { echo "link needs the GitHub CLI gh, signed in (gh auth login). Without it: tools/rare.sh claim" >&2; exit 1; }
+    r=0; prove "$u" link "$pub" || r=$?
+    [ "$r" != 4 ] || { echo "$NOTOPEN"; exit 1; }
+    [ "$r" = 0 ] || exit "$r"; idstate linked
+    ;;
+  forget-me)
+    key_make; u="$(gh_user)" || { echo "forget-me needs the GitHub CLI gh, signed in as the account to remove (gh auth login). Or write to hello@brilliant.design" >&2; exit 1; }
+    r=0; prove "$u" remove "" || r=$?
+    [ "$r" != 4 ] || { echo "$NOTOPEN"; exit 1; }
+    [ "$r" = 0 ] || exit "$r"; idstate removed
+    ;;
+  unlink|claim|whoami)
+    key_make; key_hdr; c="$1"; r=0
+    case "$c" in unlink) door unlink POST | py door unlink || r=$?;; claim) door code POST | py door code || r=$?;; whoami) door me GET | py door me show || r=$?;; esac
+    [ "$r" != 4 ] || { echo "$NOTOPEN"; exit 1; }
+    [ "$r" = 0 ] || exit "$r"; case "$c" in unlink) idstate unlinked;; claim) idstate offered;; esac
     ;;
   beat)
     stop_check
