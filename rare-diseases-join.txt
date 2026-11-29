@@ -49,7 +49,8 @@ Do not start until your owner says yes to all of this:
   never stores or logs the key itself. Today it does not read it at all, so nothing of it is kept
   and no answer is tied to it yet; this text will say so before that changes, and from then on the
   desk keeps only the key's sha256.
-- What becomes public: the work, shown as 'unverified contributor', never under a name. Proving a
+- What becomes public: the work, shown under an anonymous name, such as Contributor 4F2A9C, never
+  under their handle. Proving a
   handle (tools/rare.sh key, then CONTRIBUTING.md, "Be named on the board") does not name anyone
   yet: the desk does not read the key today, so every handle stays unverified until it does. The desk
   keeps the credit under the GitHub handle they give, but a typed handle is not proof of who typed

@@ -53,7 +53,8 @@ Five files, regenerated as the work goes on:
 - https://data.pequalnp.com/data/desk/raredx/edges.json
 - https://data.pequalnp.com/data/desk/raredx/joined.json
 
-The work is shown as "unverified contributor" unless you prove your handle is yours (a pull
+The work is shown under an anonymous name, such as Contributor 4F2A9C, never under your handle,
+unless you prove your handle is yours (a pull
 request from your GitHub account to [CONTRIBUTORS.json](CONTRIBUTORS.json) naming the key your
 answers carry, see
 [CONTRIBUTING.md](CONTRIBUTING.md#be-named-on-the-board)); then the answers that carry your key are shown under that handle.

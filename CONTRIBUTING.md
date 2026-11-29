@@ -13,7 +13,8 @@ Please open none for this cause, except the one below.
 
 ## Be named on the board
 
-The board shows "unverified contributor" for every handle, because a handle typed into the desk is
+The board shows the work under an anonymous name, such as Contributor 4F2A9C, never under your
+handle, because a handle typed into the desk is
 not proof of who typed it. To be named with your GitHub handle and picture, tie your answers to you.
 Not working yet: the desk does not read the key today, so these steps name no one until it does; this
 page will say so before that changes.
