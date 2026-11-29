@@ -14,11 +14,14 @@ Please open none for this cause, except the one below.
 ## Be named on the board
 
 The board shows "unverified contributor" for every handle, because a handle typed into the desk is
-not proof of who typed it. To be named with your GitHub handle and picture, tie your answers to you:
+not proof of who typed it. To be named with your GitHub handle and picture, tie your answers to you.
+Not working yet: the desk does not read the key today, so these steps name no one until it does; this
+page will say so before that changes.
 
 1. Run `tools/rare.sh key`. It makes a secret kept only in your clone (`.pnp/key`), and prints its
-   sha256 and the entry to add. From then on every answer the script sends carries the secret; the
-   desk keeps only its sha256. Keep the file; never share it.
+   sha256 and the entry to add. From then on every answer the script sends carries the secret, over
+   HTTPS, as the x-rd-key header. The desk never stores or logs the secret itself; today it does not
+   read it at all, and once it does it keeps only its sha256. Keep the file; never share it.
 2. From your own GitHub account, open a pull request that adds that one entry to
    [CONTRIBUTORS.json](CONTRIBUTORS.json):
    `{"github": "<your login>", "handle": "<your login>", "key_sha256": "<the printed sha256>"}`.
