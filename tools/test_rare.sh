@@ -212,6 +212,22 @@ chmod 600 "$t/repo/.pnp/key"; run next; chmod 644 "$t/repo/.pnp/key"
 : > "$t/desk/log"; printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; run answer "$U1" "$t/a.json"
 [ "$rc" = 1 ] && grep -q 'readable by others' "$t/err" && ! grep -q '^POST' "$t/desk/log" || fail "a group- or world-readable key was not refused by answer, or something was sent"
 chmod 600 "$t/repo/.pnp/key"
+# WINDOWS (Git Bash with python.org Python, 29 Nov): os.getuid() does not exist there, and os.stat() shows group and other
+# bits on every file, even after chmod 600 (Git Bash cannot change them). Shims make this box look like that: uname says
+# MINGW64, python3 fails as Windows Python does on any program that calls os.getuid, chmod changes nothing. next and answer
+# must work, from no key (the first next makes it) and with a key the mode bits call readable by others, and carry the key.
+mkdir -p "$t/win"
+printf '#!/bin/sh\necho MINGW64_NT-10.0-26100\n' > "$t/win/uname"
+printf '#!/bin/bash\nfor a in "$@"; do case "$a" in *os.getuid*) echo "AttributeError: module '"'"'os'"'"' has no attribute '"'"'getuid'"'"'" >&2; exit 1;; esac; done\nexec "%s" "$@"\n' "$REALPY" > "$t/win/python3"
+printf '#!/bin/sh\nexit 0\n' > "$t/win/chmod"; /bin/chmod +x "$t/win/uname" "$t/win/python3" "$t/win/chmod"
+runwin() { set +e; (cd "$t/repo" && PATH="$t/win:$t/bin:$PATH" PNP_DESK="$D" /bin/bash tools/rare.sh "$@") >"$t/out" 2>"$t/err"; rc=$?; set -e; }
+fresh; unit_link "$S1" | with_pins "$TV" same | routes
+runwin next; [ "$rc" = 0 ] && grep -q '^KEY        a key was made' "$t/out" && grep -q "^UNIT       $U1" "$t/out" || fail "Windows: the first next stopped (rc $rc): $(cat "$t/err")"
+sec="$(cat "$t/repo/.pnp/key")"; grep -q "^GET /raredx/next $sec\$" "$t/desk/keys" || fail "Windows: next did not carry the key"
+/bin/chmod 644 "$t/repo/.pnp/key"; runwin next; [ "$rc" = 0 ] || fail "Windows: next with a key whose mode bits show others stopped (rc $rc): $(cat "$t/err")"
+printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; runwin answer "$U1" "$t/a.json"
+[ "$rc" = 0 ] && grep -q '^answered' "$t/out" && grep -q "^POST /raredx/answer $sec\$" "$t/desk/keys" || fail "Windows: answer stopped or did not carry the key (rc $rc): $(cat "$t/err")"
+/bin/chmod 600 "$t/repo/.pnp/key"
 
 # THE PINNED ID TABLES: a LINK id that is not a row of the clone's data/release.<PREFIX>.jsonl is refused at check, with
 # nothing sent; next compares the clone's pins with the desk's (status.json pins) and says which side is older

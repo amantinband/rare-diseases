@@ -55,9 +55,15 @@ STATE="$ROOT/.pnp"; mkdir -p "$STATE"
 TMPS=(); cleanup() { [ ${#TMPS[@]} -eq 0 ] || rm -f "${TMPS[@]}"; }; trap cleanup EXIT
 # THE KEY'S PERMISSIONS, on every use: it must be this user's own file and readable by no one else; a key the group or the
 # world could read may have been read, so it is refused (move it away and link the new one), never silently tightened.
-key_ok() { python3 -I -c 'import os,stat,sys; s=os.stat(sys.argv[1])
-if s.st_uid != os.getuid(): sys.exit(".pnp/key is not your own file: refusing to use it")
-if s.st_mode & (stat.S_IRWXG | stat.S_IRWXO): sys.exit(".pnp/key is readable by others: it may have been read. Move it away (the next run makes a new one), then link the new key: tools/rare.sh link or tools/rare.sh claim")' "$STATE/key" && chmod 600 "$STATE/key"; }
+# Plain bash, no python (29 Nov): Windows Python has no os.getuid, and on Windows (Git Bash, MSYS, Cygwin) the mode bits
+# show group and other on every file and chmod cannot clear them; what keeps a file private there is its NTFS permissions
+# under the user's profile, so the owner and mode test runs only where mode bits mean something.
+key_ok() { local p
+  case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) return 0;; esac
+  [ -O "$STATE/key" ] || { echo ".pnp/key is not your own file: refusing to use it" >&2; return 1; }
+  p="$(ls -ld "$STATE/key")"; p="${p:4:6}"
+  [ "$p" = "------" ] || { echo ".pnp/key is readable by others: it may have been read. Move it away (the next run makes a new one), then link the new key: tools/rare.sh link or tools/rare.sh claim" >&2; return 1; }
+  chmod 600 "$STATE/key"; }
 # THE KEY, SILENT (contract 6b0b39cf7b 5.1.1, 28 Nov): made by the first command that needs it (next, normally) when .pnp/key
 # is absent: 32 random bytes as 64 hex, 0600. Made EXCLUSIVELY (rt2, 28 Nov): written whole to a private temporary file,
 # then hard-linked to .pnp/key, which fails if the key exists; two runs at once keep one secret, and no run ever reads a
@@ -69,7 +75,8 @@ key_make() {
     if ln "$tmpk" "$STATE/key" 2>/dev/null; then echo "KEY        a key was made in .pnp/key: keep this folder and never share that file. Your credit is saved under it from your first unit."; fi
     rm -f "$tmpk"; fi
   key_ok
-  python3 -I -c 'import re,sys; re.fullmatch(r"[0-9a-f]{64}", open(sys.argv[1]).read()) or sys.exit("the key in .pnp/key is not 64 hex characters: move it away and run this again for a new one")' "$STATE/key"; }
+  [ "$(wc -c < "$STATE/key" | tr -d ' ')" = 64 ] && [[ "$(head -c 64 "$STATE/key")" =~ ^[0123456789abcdef]{64}$ ]] || {
+    echo "the key in .pnp/key is not 64 hex characters: move it away and run this again for a new one" >&2; return 1; }; }
 # THE KEY'S HEADER: each request has its own private header file (mktemp: 0600, a random name) holding x-rd-key, read by
 # curl with -H @file, and removed by the one cleanup however the script ends. Sets KH.
 key_hdr() { local hdr; hdr="$(mktemp "$STATE/.hdr.XXXXXXXX")"; TMPS+=("$hdr"); printf 'x-rd-key: %s\n' "$(head -c 64 "$STATE/key")" > "$hdr"; KH=(-H "@$hdr"); }
