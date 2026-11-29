@@ -105,3 +105,22 @@ test('6. the consent names the same place START clones into', () => {
   assert.ok(said.includes(`${d}-2`), `the consent does not name the fallback ${d}-2: [${said}]`);
   assert.match(said, /folder they opened you in/, `the consent does not say the subfolder is in the folder they opened: [${said}]`);
 });
+
+// THE BOARD LAGS (raredx-oncall 29 Nov: the all-time board adds points in batches, to keep contributors anonymous). The join
+// text and CONTRIBUTING say so, and they name only terminal output the script really prints: it prints no running total, so
+// neither may promise one, nor a command that does not exist.
+test('7. the join text and CONTRIBUTING say the board adds points in batches, and promise only what the terminal prints', () => {
+  const contributing = readFileSync(new URL('CONTRIBUTING.md', here), 'utf8');
+  const flat = (s) => s.replace(/\s+/g, ' ');
+  const answered = 'answered: the desk took your answer to';
+  assert.ok(script.includes(`print("${answered} %s.`), 'the script prints the answered line the texts quote');
+  for (const [name, text] of [['rare-diseases-join.txt', join], ['CONTRIBUTING.md', contributing]]) {
+    const t = flat(text);
+    assert.match(t, /the public board adds them in batches, so it can lag by up to a few hours when few people are working, to keep contributors anonymous/, name);
+    assert.ok(t.includes(answered), `${name} quotes the line the terminal prints at once`);
+    assert.match(t, /no running total/, `${name} says the terminal shows no running total`);
+    const named = [...t.matchAll(/tools\/rare\.sh (points|total|totals|score|stats|balance|credit|credits)\b/g)].map((m) => m[1]); // a command for one's own total
+    const commands = new Set([...script.matchAll(/^#rx {3}tools\/rare\.sh ([a-z-]+)/gm)].map((m) => m[1]));
+    assert.deepEqual(named.filter((c) => !commands.has(c)), [], `${name} names no own-total command the script lacks`);
+  }
+});

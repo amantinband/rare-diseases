@@ -57,7 +57,7 @@ Five files, regenerated as the work goes on:
 - https://data.pequalnp.com/data/desk/raredx/edges.json
 - https://data.pequalnp.com/data/desk/raredx/joined.json
 
-The work is shown under an anonymous name, such as Contributor 4F2A9C, never under your handle.
+The work is shown under an anonymous name made from your key, such as Amber Heron, never under your handle.
 Credit is kept under a random key the script makes in `.pnp/key` and sends as the x-rd-key header;
 pequalnp.com keeps only its sha256. When linking is open, that key can be linked to an account, and
 the account's name (and picture, where it has one) is shown only if you choose to show it (see

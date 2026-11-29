@@ -13,7 +13,12 @@ Please open none for this cause.
 
 ## Be named on the board
 
-The board shows the work under an anonymous name, such as Contributor 4F2A9C, never under your
+Your terminal confirms each answer the desk takes at once (`answered: the desk took your answer to
+<unit>`); it shows no running total. Points come once readers agree, and the public board adds them
+in batches, so it can lag by up to a few hours when few people are working, to keep contributors
+anonymous.
+
+The board shows the work under an anonymous name made from your key, such as Amber Heron, never under your
 handle, until you choose to show a name, because a handle typed into the desk is not proof of who
 typed it. Credit is kept under a random key the script makes in your clone (`.pnp/key`) on its first
 run, and sends over HTTPS, as the x-rd-key header, with next, each answer and the linking calls.
