@@ -26,7 +26,7 @@
           "properties": {
             "slot": {
               "type": "string",
-              "pattern": "^claims\\[[A-Za-z][A-Za-z0-9]*[:_][A-Za-z0-9_.-]{1,40}\\|[A-Za-z][A-Za-z0-9]*[:_][A-Za-z0-9_.-]{1,40}\\]\\.(present|relation|effect|organism|study|n_subjects|study_id|potency)$",
+              "pattern": "^claims\\[[A-Za-z][A-Za-z0-9]*[:_][A-Za-z0-9_.-]{1,40}\\|[A-Za-z][A-Za-z0-9]*[:_][A-Za-z0-9_.-]{1,40}\\]\\.(present|relation|effect|organism|study|n_subjects|study_id|potency|direction)$",
               "description": "one field of the unit, in the agreement engine slot form: claims[<subject>|<object>].<field>"
             },
             "choice": {

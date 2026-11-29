@@ -10,7 +10,8 @@
 #    done; an EXTRACT unit: a quote that is not the passage's bytes, a span past the passage and free text are refused
 #    locally, check sends nothing, beat, release; an EXTRACT unit with MENTIONS: shown numbered in the frame, the first id
 #    preferred, the words capped; a claim naming an unlisted id, or whose spans miss its mention, is refused locally;
-#    malformed mentions refuse the unit; a desk refusal (400) and a withdrawal (410); a passage that does not
+#    malformed mentions refuse the unit; a DIRECTION on a gene-causes claim: its definitions shown, taken with its exact
+#    words (or unclear with none), refused elsewhere; a desk refusal (400) and a withdrawal (410); a passage that does not
 #    hash to its sha256 is refused with nothing written; the frame holds a forged marker; an edited saved passage is
 #    refused; hypothesize stays off; `--cause raredx` changes nothing and any other cause is refused before the desk.
 # 3. IDENTITY (contract 6b0b39cf7b 5.1, 28 Nov), against the stub's /review/identity/* routes and a FAKE gh on PATH (the real
@@ -68,8 +69,14 @@ for k in ("link", "extract", "review", "hypothesize"):
     pub = json.load(open("%s/unit.%s.json" % (sys.argv[2], k), encoding="utf-8"))["answer"]
     if bare(pub) != bare(emb[k]): print("differs:", k); sys.exit(1)
 if sorted(emb) != ["extract", "hypothesize", "link", "review"]: sys.exit(1)
+# THE DIRECTION QUESTION (pequalnp rd-direction-reserve, raredx-red 29 Nov): a review verdict may name the direction slot,
+# in the embedded schema and in schemas/unit.review.json alike.
+pat = emb["review"]["properties"]["verdicts"]["items"]["properties"]["slot"]["pattern"]
+if not re.match(pat, "claims[UNIPROT:Q90001|MONDO:0900001].direction"): print("the review slot takes no direction"); sys.exit(1)
 PY
-echo "script: hosts, desk and door only curl, gh only for the id, handle and the secret gist, no installer, model once, schemas equal"
+grep -qxF 'DIRECTION QUESTIONS: one question about a claim readers already agreed on: does the passage say the' "$repo/rare-diseases-join.txt" || fail "the join text has no DIRECTION QUESTIONS section"
+grep -qF '.<present|relation|effect|organism|study|n_subjects|potency|direction>' "$script" || fail "the review answer format names no direction slot"
+echo "script: hosts, desk and door only curl, gh only for the id, handle and the secret gist, no installer, model once, schemas equal, the direction slot"
 
 # 2. A SESSION AGAINST A STUB DESK
 # The stub writes its own pid: a node launcher (volta, nvm shims) may run it as a child of the pid $! names.
@@ -367,6 +374,43 @@ run show "$U4"; [ "$rc" = 0 ] && grep -q '^MENTIONS   4 listed' "$t/out" || fail
 unit_mentions '[]' | routes; rm -rf "$t/repo/.pnp/raredx"
 run next; [ "$rc" = 0 ] && grep -qF 'MENTIONS   none listed for this passage' "$t/out" || fail "an empty mention list"
 xclaim CHEMBL:CHEMBL941 HGNC:6342 "$SP_BOTH" > "$t/a.json"; run check "$U4" "$t/a.json"; [ "$rc" = 1 ] && grep -q "is not one of this passage's listed ids" "$t/err" || fail "a claim on a unit with no mentions was not refused"
+
+# THE DIRECTION of a gene-causes claim (synthetic): the field definitions are shown; a direction is taken only on a causes
+# claim whose subject is a gene or protein id, loss or gain with the exact words that say so, unclear with none
+P5='Synthosis is caused by activating mutations in KIT. Imatinib inhibited KIT in mouse mast cells.'
+S5="$(sha "$P5")"; U5=U-00000000000000d5
+python3 -I -c 'import json,sys; p,s,u,f=sys.argv[1:5]; b=p.encode()
+def m(w, k, ids, at=0): i=b.index(w.encode(), at); return {"start": i, "end": i+len(w.encode()), "kind": k, "ids": ids}
+print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, "title": "Extract claims", "kind": "extract", "passage": {"start": 0, "end": len(b)}, "passage_sha256": s, "notice": f, "text": p,
+  "mentions": [m("Synthosis", "disease", ["MONDO:0010526"]), m("KIT", "target", ["UNIPROT:P10721"]), m("Imatinib", "drug", ["CHEMBL:CHEMBL941"]), m("KIT", "target", ["UNIPROT:P10721"], 60)]}, "lease": {"id": "lease-5", "expires_at": "2026-11-26T12:20:00Z"}}},
+ "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "other"}}}))' "$P5" "$S5" "$U5" "$FIXED" | routes; rm -rf "$t/repo/.pnp/raredx"
+run next --kind extract; [ "$rc" = 0 ] || fail "next of the direction unit"
+grep -q '"direction": ' "$t/out" || fail "the answer format does not show direction"
+python3 -I - "$t/out" "$repo/schemas/unit.extract.json" <<'PY' || fail "next of an extract unit does not print the direction definitions"
+import json, sys
+L = open(sys.argv[1], encoding="utf-8").read().split("\n")
+d = json.load(open(sys.argv[2], encoding="utf-8"))["answer"]["properties"]["claims"]["items"]["properties"]["direction"]
+want = [d["description"], d["properties"]["value"]["description"], d["properties"]["span"]["description"]]
+assert all(w.startswith("direction") and len(w) <= 1500 for w in want), "each definition names its field and fits a line"
+got = [l[11:] for l in L if l.startswith("           direction")]
+assert got == want, got
+PY
+SP_CAUSE='{"start": 0, "end": 50, "quote": "Synthosis is caused by activating mutations in KIT"}'
+dclaim() { printf '{"claims": [{"subject": "UNIPROT:P10721", "relation": "%s", "object": "MONDO:0010526", "effect": "positive", "organism": "human", "study": "review", "spans": [%s]%s}]}' "${2:-causes}" "$SP_CAUSE" "$1"; }
+GAIN=', "direction": {"value": "gain_of_function", "span": {"start": 23, "end": 50, "quote": "activating mutations in KIT"}}'
+: > "$t/desk/log"
+dclaim "$GAIN" > "$t/a.json"; run check "$U5" "$t/a.json"; [ "$rc" = 0 ] && grep -q 'well formed' "$t/out" || fail "a signed direction with its exact words did not check"
+dclaim ', "direction": {"value": "unclear"}' > "$t/a.json"; run check "$U5" "$t/a.json"; [ "$rc" = 0 ] || fail "an unclear direction did not check"
+dclaim '' > "$t/a.json"; run check "$U5" "$t/a.json"; [ "$rc" = 0 ] || fail "a causes claim without a direction did not check (the field is optional)"
+dclaim ', "direction": {"value": "gain_of_function"}' > "$t/a.json"; run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'REFUSED: claims\[0\].direction.span is missing: loss_of_function and gain_of_function take the exact words that say so. Nothing was sent' "$t/err" || fail "a signed direction without its words was not refused"
+dclaim ', "direction": {"value": "unclear", "span": {"start": 23, "end": 50, "quote": "activating mutations in KIT"}}' > "$t/a.json"; run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'REFUSED: claims\[0\].direction: unclear takes no span. Nothing was sent' "$t/err" || fail "an unclear direction with a span was not refused"
+dclaim ', "direction": {"value": "gain_of_function", "span": {"start": 23, "end": 50, "quote": "inactivating mutation in KIT"}}' > "$t/a.json"; run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q "direction.span.quote is not the passage's bytes" "$t/err" || fail "a direction quote that is not the passage's bytes was not refused"
+dclaim ', "direction": {"value": "both"}' > "$t/a.json"; run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'direction.value must be one of loss_of_function, gain_of_function, unclear' "$t/err" || fail "a direction outside the list was not refused"
+dclaim "$GAIN" associated_with > "$t/a.json"; run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'REFUSED: claims\[0\].direction is only for a causes claim whose subject is a gene or protein id (HGNC, UNIPROT, ENSEMBL): leave it out here. Nothing was sent' "$t/err" || fail "a direction on another relation was not refused"
+printf '{"claims": [{"subject": "CHEMBL:CHEMBL941", "relation": "causes", "object": "MONDO:0010526", "effect": "positive", "organism": "human", "study": "review", "spans": [{"start": 0, "end": %s, "quote": "%s"}], "direction": {"value": "unclear"}}]}' "$(len "$P5")" "$P5" > "$t/a.json"
+run answer "$U5" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'direction is only for a causes claim whose subject is a gene or protein id' "$t/err" || fail "a direction on a drug's claim was not refused"
+[ ! -s "$t/desk/log" ] || fail "a refused direction reached the desk"
+run release "$U5" other; [ "$rc" = 0 ] || fail "release of the direction unit"
 
 # the desk refuses (400: the lease stays) and withdraws (410: the unit is dropped here)
 unit_link "$S1" | python3 -I -c 'import json,sys; r=json.load(sys.stdin); r["POST /raredx/answer"]={"status":400,"body":{"error":"$.id takes an id of X. The lease is still yours: fix the answer and send it again."}}; print(json.dumps(r))' | routes

@@ -128,6 +128,48 @@
               "x-tol": 0.05,
               "description": "an IC50 / EC50 / Kd as reported; never a dose"
             },
+            "direction": {
+              "type": "object",
+              "x-side": true,
+              "description": "direction: give it on EVERY causes claim whose subject is a gene or protein id (HGNC, UNIPROT, ENSEMBL), and on no other claim: what the passage says the causing change does to that gene's own activity. The words must be about this gene: the gene itself, its mutations (a sentence that is plainly still about them need not repeat the gene's name), or a protein the passage names as this gene's. unclear is the answer when the passage only says 'caused by mutations in X' or 'pathogenic variants in X'; when it names a kind of mutation with no word on the gene's function (missense, nonsense, frameshift, splice-site, truncating, a deletion); when it describes a changed property that it does not call a loss or a gain (an altered product, a shifted threshold); when the effect it names is on something else (another gene, a pathway, a tissue, a metabolite, or an enzyme or a channel the passage does not name as this gene's); and whenever only your own knowledge of the gene says which way. A recorded claim carries a direction only when at least three readers give one and all give the same value; otherwise it is recorded without one.",
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "enum": [
+                    "loss_of_function",
+                    "gain_of_function",
+                    "unclear"
+                  ],
+                  "description": "direction.value: loss_of_function: the passage says the disease comes from too little of the gene's own activity (its function or its protein is lost, deficient, absent, inactivated, reduced, impaired, disrupted or defective). gain_of_function: the passage says it comes from too much of it (the gene or its protein is activated, as by an activating mutation, constitutively active, overactive, overexpressed or amplified), or calls the change a gain of function. unclear: the passage says the gene causes the disease but not which way."
+                },
+                "span": {
+                  "type": "object",
+                  "required": [
+                    "start",
+                    "end",
+                    "quote"
+                  ],
+                  "description": "direction.span: for loss_of_function or gain_of_function, one span: the exact words of the passage that say it, about this gene in this disease (one span may serve two claims when its words speak of both genes). unclear takes no span.",
+                  "properties": {
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "quote": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  }
+                }
+              }
+            },
             "note": {
               "type": "string",
               "maxLength": 400,
