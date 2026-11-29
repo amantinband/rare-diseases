@@ -39,8 +39,9 @@ They are used here to check answers. Each table's upstream content is under its 
       Rows also come from the Mondo release v2026-11-03 (mondo.obo, the release asset on GitHub,
       https://github.com/monarch-initiative/mondo/releases/tag/v2026-11-03), raw file sha256
       b5a3d848578694601dffb1c2866798d4f6f4b4a12c315030c4d4c62ffe4e7e22. Its rows were normalized
-      into two artifacts, each listed among the MONDO artifacts in data/pins.json:
+      into three artifacts, each listed among the MONDO artifacts in data/pins.json:
         ca110bd72805fae9a5e1ea4f1d67cd64795d631a8957919de9ca3cba6fda9603 (built from that mondo.obo)
+        d4980129d8d6bbba0699bbcf832b7ee0c6ecc6f06958c86eef86181bdc57fb52 (built from that mondo.obo)
         e9c74fccda8e562b88b876059ffe52c39150dd01a5e9a8f7a95287e81c6ed6a5 (built from that mondo.obo)
       Also CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 
