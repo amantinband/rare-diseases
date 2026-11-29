@@ -173,6 +173,9 @@ object, or one span for each, in the same passage. The desk refuses anything els
   spans       1 to 4 per claim: the exact words that support the claim. Choose spans that hold
               no dose; if the only support for a claim holds a dose, leave the claim out.
   n_subjects  may be left out: a whole number, only when the passage states it; leave it out otherwise
+  study_id    may be left out: the study population this claim reports on, only when the passage names it: the
+              ClinicalTrials.gov id (NCT and 8 digits) when it gives one, else the cohort or registry name as the
+              passage writes it (at most 8 words and 60 characters; no link, dot, colon, slash or at sign)
   potency     may be left out: {"value": 0.1, "unit": "uM"} (uM, nM, mM, M or pM), an IC50, EC50 or Kd
               exactly as reported, never a dose; never convert units; leave it out otherwise
   direction   only on a "causes" claim whose subject is a gene or protein id (HGNC, UNIPROT, ENSEMBL), and
