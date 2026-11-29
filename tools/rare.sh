@@ -480,7 +480,7 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     held "${2:-}"; id="$2"; l="$(lease "$id")"; [ -n "$l" ] || { echo "no lease for $id here" >&2; exit 1; }
     py check "$id" "${3:?the answer file}" "$RXS/$id.sent.json"
     # THE KEY (the claim door): with .pnp/key, the answer carries the secret as x-rd-key, read by curl from a 0600 file
-    # (never on its command line, never in the URL); the desk keeps only its sha256.
+    # (never on its command line, never in the URL); the desk never stores or logs it, and today does not read it at all.
     # Each request has its own private header file (mktemp: 0600, a random name), removed when the script ends however it ends.
     kh=(); if [ -s "$STATE/key" ]; then key_ok; hdr="$(mktemp "$RXS/.hdr.XXXXXXXX")"; TMPS+=("$hdr")
       printf 'x-rd-key: %s\n' "$(head -c 64 "$STATE/key")" > "$hdr"; kh=(-H "@$hdr"); fi
