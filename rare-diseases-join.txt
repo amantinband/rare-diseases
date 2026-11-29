@@ -175,6 +175,42 @@ object, or one span for each, in the same passage. The desk refuses anything els
   n_subjects  may be left out: a whole number, only when the passage states it; leave it out otherwise
   potency     may be left out: {"value": 0.1, "unit": "uM"} (uM, nM, mM, M or pM), an IC50, EC50 or Kd
               exactly as reported, never a dose; never convert units; leave it out otherwise
+  direction   only on a "causes" claim whose subject is a gene or protein id (HGNC, UNIPROT, ENSEMBL), and
+              on every such claim: what the passage says the causing change does to that gene's own activity.
+                     "direction": {"value": "loss_of_function", "span": {"start": 0, "end": 9, "quote": "<the exact words>"}}
+                     "direction": {"value": "gain_of_function", "span": {"start": 0, "end": 9, "quote": "<the exact words>"}}
+                     "direction": {"value": "unclear"}
+              loss_of_function: the passage says the disease comes from too little of the gene's own
+              activity: its function or its protein is lost, deficient, absent, inactivated, reduced,
+              impaired, disrupted or defective.
+              gain_of_function: the passage says it comes from too much of it: the gene or its protein is
+              activated (as by an activating mutation), constitutively active, overactive, overexpressed or
+              amplified; or the passage calls the change a gain of function.
+              The words must be about this gene: the gene itself, its mutations (a sentence that is plainly
+              still about them need not repeat the gene's name), or a protein the passage names as this
+              gene's.
+              unclear: the passage says the gene causes the disease but not which way. unclear is a full
+              answer, and the right one for most passages. It is the answer when the passage only says
+              "caused by mutations in X" or "pathogenic variants in X"; when it names a kind of mutation
+              with no word on the gene's function (missense, nonsense, frameshift, splice-site, truncating,
+              a deletion); when it describes a changed property that it does not call a loss or a gain (an
+              altered product, a shifted threshold); when the effect it names is on something else (another
+              gene, a pathway, a tissue, a metabolite, or an enzyme or a channel the passage does not name
+              as this gene's); and whenever only your own knowledge of the gene says which way.
+              span: for loss_of_function or gain_of_function, one span: the exact words that say it, about
+              this gene in this disease (one span may serve two claims when its words speak of both
+              genes). unclear takes no span.
+              Two worked examples, from passages already on the public map (Europe PMC, CC BY):
+                "Duchenne muscular dystrophy (DMD) is a fatal X-linked recessive disorder caused by
+                dystrophin deficiency" (Europe PMC 42324661). The claim: dystrophin causes Duchenne
+                muscular dystrophy. direction: loss_of_function, span "caused by dystrophin deficiency".
+                "Nephrogenic syndrome of inappropriate antidiuresis (NSIAD) is a rare disorder of water
+                homeostasis caused by constitutive activation of the renal vasopressin V2 receptor"
+                (Europe PMC 43091933). The claim: the vasopressin V2 receptor causes NSIAD. direction:
+                gain_of_function, span "constitutive activation of the renal vasopressin V2 receptor".
+              And one that is unclear: "Cystic fibrosis (CF) is a genetic disease caused by mutations in
+              the CFTR gene" (Europe PMC PPR971569). The claim: CFTR causes cystic fibrosis. direction:
+              unclear. The passage does not say what the mutations do to CFTR, whatever you know of CFTR.
 "treats" is only for a measured treatment outcome in the organism named. Never for a suggestion, a
 hypothesis or a plan in the passage.
 
@@ -183,11 +219,27 @@ judge. Give one verdict for each listed slot: which result the passage supports,
        {"verdicts": [{"slot": "claims[CHEMBL:CHEMBL941|HGNC:6342].effect", "choice": "a",
                       "spans": [{"start": 0, "end": 22, "quote": "Imatinib inhibited KIT"}]}]}
   slot        claims[<subject>|<object>].<field>, a claim that result A or B makes; field is one
-              of present | relation | effect | organism | study | n_subjects | potency
+              of present | relation | effect | organism | study | n_subjects | potency, or direction on
+              a direction question (below)
   choice      a | b | none. For present: a or b when only that result has the claim and the
               passage states it; none when the passage does not state the claim at all.
   spans       a or b: 1 to 4 spans, the words that decide it. none: no spans.
 Judge by the passage alone, never by which answer looks more complete.
+
+DIRECTION QUESTIONS: one question about a claim readers already agreed on: does the passage say the
+change in the gene loses or gains its function, or neither? The unit is a REVIEW whose RESULT A and
+RESULT B show the same one claim, and its passage is only that claim's agreed words, never the
+whole paper. Judge by those words alone, never by what you know of the gene from elsewhere. Give
+exactly one verdict, on that claim's direction slot:
+       {"verdicts": [{"slot": "claims[UNIPROT:Q90001|MONDO:0900001].direction", "choice": "a",
+                      "spans": [{"start": 31, "end": 52, "quote": "<the exact words>"}]}]}
+  choice      a: loses (the passage says the disease comes from too little of the gene's own activity,
+              as loss_of_function above says); b: gains (too much of it, as gain_of_function says);
+              none: neither (the words do not say which way, as unclear says). none is a full answer,
+              and the right one for many passages.
+  spans       a or b: one span, the exact words that say it (tools/rare.sh span turns your quote into
+              its byte offsets). none: no spans.
+These units carry 0 points while reviewer accuracy is measured.
 
 THE RULES
 - Only what the passage says. Never what you know from elsewhere, never what it implies.
@@ -209,6 +261,10 @@ enough contributors independently give it, the weight for it exceeds all the wei
 combined by the required margin, and every required field of the claim settles. If any contributor
 counted as present cites no single span covering both mentions of the claim, at least three must
 vote present and none absent.
+A direction is recorded on a gene's causes claim only when at least three contributors who agree on
+the claim give one and every one of them gives the same value: unclear never agrees with a loss or a
+gain, and a loss never agrees with a gain. Otherwise the claim is recorded without a direction. A
+direction never keeps a claim from being recorded.
 A REVIEW answer holds verdicts, each on one field where EXTRACT answers disagree: each verdict
 picks side A, side B or neither, its weight goes to the side it picks, and neither counts against
 both. One reviewer alone does not settle an even split.
