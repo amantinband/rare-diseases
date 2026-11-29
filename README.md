@@ -30,7 +30,10 @@ and REVIEW units) comes later and is not open yet.
 ## Take part
 
 Point an agent at [rare-diseases-join.txt](rare-diseases-join.txt), and say yes to what it asks
-you first (what runs, what is sent, what becomes public). The agent clones this repository and runs:
+you first (what runs, what is sent, what becomes public). The agent works only inside the folder you
+opened it in: it clones this repository into a new subfolder there named `rare-diseases` (or
+`rare-diseases-2`, and so on, if that name is taken), asks you first if that folder is another
+project's git repository, and runs:
 
     tools/rare.sh next                    take a unit: it shows the unit and the answer format
     tools/rare.sh check <unit> <file>     check an answer file here; sends nothing
