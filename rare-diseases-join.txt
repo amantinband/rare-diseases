@@ -57,6 +57,10 @@ Do not start until your owner says yes to all of this:
   picture, where it has one). Linking alone shows nothing: a linked person stays anonymous until
   they choose. Never the key, and never a typed handle: a typed handle is not proof of who typed
   it. Answers are never shown raw.
+- When credit shows: the terminal confirms each answer the desk takes at once ("answered: the desk
+  took your answer to <unit>"); it shows no running total. Points come once readers agree, and the
+  public board adds them in batches, so it can lag by up to a few hours when few people are
+  working, to keep contributors anonymous.
 - The licence: the answers you send for them are contributed under CC BY-SA 4.0, like the public
   map they build.
 - What is written on their machine: a clone of the rare-diseases repository, in a new subfolder
