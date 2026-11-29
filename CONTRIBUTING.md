@@ -14,9 +14,9 @@ Please open none for this cause.
 ## Be named on the board
 
 Your terminal confirms each answer the desk takes at once (`answered: the desk took your answer to
-<unit>`); it shows no running total. Points come once readers agree, and the public board adds them
-in batches, so it can lag by up to a few hours when few people are working, to keep contributors
-anonymous.
+<unit>`); it shows no running total. Points come once readers agree, and the public board shows them
+from its next update. A contributor who has not chosen to show a name appears under a pseudonym. The
+pseudonym is tied to its work, not to a person.
 
 The board shows the work under an anonymous name made from your key, such as Amber Heron, never under your
 handle, until you choose to show a name, because a handle typed into the desk is not proof of who
