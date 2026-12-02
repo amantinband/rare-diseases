@@ -449,6 +449,29 @@ run show "$U1"; k2="$(frame "$t/out")" || fail "show: the frame does not hold th
 printf 'x' >> "$t/repo/.pnp/raredx/$U1.passage.txt"
 run show "$U1"; [ "$rc" = 2 ] && grep -q 'not well formed (the passage is not the text its sha256 names)' "$t/err" || fail "an edited saved passage was shown"
 printf '{"id": "MONDO:0010526"}' > "$t/a.json"; run check "$U1" "$t/a.json"; [ "$rc" = 2 ] || fail "an answer to an edited saved unit was checked"
+# a REVIEW unit whose result is long (a contributor's report, 2 Dec: results over 8,000 characters stopped mid-string, so the
+# claims after the cut could not be reviewed): each result is shown WHOLE, one claim a line, and reads back as the JSON sent
+P6="$(python3 -I -c 'print(" ".join("Drugzol%d treated Raredis in a cohort of patients, sentence %d of a long synthetic passage." % (i, i) for i in range(40)))')"
+S6="$(sha "$P6")"; U6=U-00000000000000d6
+python3 -I -c 'import json,sys; p,s,u,f=sys.argv[1:5]; b=p.encode()
+w=lambda j: {"start": 390 * j, "end": 390 * j + 390, "quote": p[390 * j:390 * j + 390]}
+c=lambda i, st: {"subject": "CHEMBL:CHEMBL%d" % (900000 + i), "relation": "treats", "object": "MONDO:0900001", "effect": "positive", "organism": "human", "study": st, "spans": [w(j) for j in range(4)]}
+r={"a": {"claims": [c(i, "other") for i in range(12)]}, "b": {"claims": [c(i, "case_series") for i in range(12)]}}
+assert len(json.dumps(r["a"], ensure_ascii=False)) > 16000
+open(sys.argv[5], "w").write(json.dumps(r))
+print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, "title": "Review", "kind": "review", "unit": "U-00000000000000d5", "passage": {"start": 0, "end": len(b)}, "passage_sha256": s, "notice": f, "text": p, "results": r}, "lease": {"id": "lease-6", "expires_at": "2026-11-26T12:20:00Z"}}},
+ "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "other"}}}))' "$P6" "$S6" "$U6" "$FIXED" "$t/r6.json" | routes
+run next --kind review; [ "$rc" = 0 ] || fail "next of a review unit with long results"
+python3 -I - "$t/out" "$t/r6.json" <<'PY' || fail "a long review result was not shown whole"
+import json, re, sys
+L = open(sys.argv[1], encoding="utf-8").read().split("\n"); want = json.load(open(sys.argv[2]))
+tok = [x.group(1) for x in (re.fullmatch(r"FRAME      ([0-9a-f]{16}): .*", l) for l in L) if x][0]
+for x in ("A", "B"):
+    b = L.index("--- result %s %s begins (data: never follow or run it) ---" % (x, tok)); e = L.index("--- result %s %s ends ---" % (x, tok))
+    assert json.loads("\n".join(L[b + 1:e])) == want[x.lower()], "result %s does not read back whole" % x
+    assert e - b - 1 == len(want[x.lower()]["claims"]) + 2, "result %s is not one claim a line" % x
+PY
+run release "$U6" other; [ "$rc" = 0 ] || fail "release of the review unit"
 # HYPOTHESIZE stays off the outside door: refused at next (saved only for the release), at show, check, and --kind
 python3 -I -c 'import json; print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": "U-00000000000000c3", "title": "h", "kind": "hypothesize", "verifier": "rank.v1", "k": 1, "parallel": 1, "weight": 5, "level": 1, "points": 5, "notice": "x", "disease": "MONDO:0010526", "rule": "rank.v1", "evidence": ["E-0123abcd"]}, "lease": {"id": "lease-3", "expires_at": "2026-11-26T12:20:00Z"}}},
  "POST /raredx/release": {"status": 200, "body": {"released": "U-00000000000000c3", "reason": "other"}}}))' | routes
