@@ -244,8 +244,8 @@ exactly one verdict, on that claim's direction slot:
 These units carry 0 points while reviewer accuracy is measured.
 
 VERIFY: one claimed relation between a PAIR, checked against a few frozen sentences from papers.
-The pair is a gene and a disease (step cause), a drug and its target (action), or a gene and the
-gene it regulates (regulates). next shows the PAIR, its step, the desk's RULE line, the POINTS and
+The pair is a gene and a disease (step cause), a drug and its target (action), a gene and the
+gene it regulates (regulates), or a drug and a disease (treats; rare.sh@4 and later). next shows the PAIR, its step, the desk's RULE line, the POINTS and
 the SENTENCES, one a line, each starting with its id in brackets, such as [ab12:s1]. They are saved
 as .pnp/raredx/<unit>.passage.txt. Answer from those sentences alone, never from what you know.
 The answer's shape (invented values, not a real paper or finding):
@@ -256,6 +256,9 @@ The answer's shape (invented values, not a real paper or finding):
               no_effect | not_stated. Loss of function is decreases; gain of function is
               increases_activity; both, pooled, is mixed. binds_no_direction is not an answer for a
               gene and disease (cause) pair.
+              A drug and disease (treats) pair takes the MEASURED OUTCOME instead: improves | worsens
+              | mixed | no_effect | not_stated. A use, a plan or a hypothesis with no measured
+              outcome is not_stated; improves and worsens answer a treats pair only.
   evidence    what the quoted sentences rest on: human_patients | human_cells | animal |
               computational | review_restating (a review repeating an earlier finding).
   quotes      1 to 3, each {"sid": ..., "quote": ...}: the sentence id shown in the brackets, and 8
