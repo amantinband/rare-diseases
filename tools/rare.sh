@@ -41,13 +41,19 @@ set -euo pipefail
 DESK="https://pequalnp.com/desk"
 # THE TOOL VERSION, sent as &tool=rare.sh@<n> on every desk call (next, answer, beat, release): the desk hands a verify unit
 # to a plain next only from a version that shows and checks one (1 and later), a read unit only from 2 and later, a phenotype
-# LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology). Bumped whenever a new unit kind or answer is learned.
-RARE_TOOL="rare.sh@3"
+# LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology). Bumped whenever a new unit kind or answer is learned,
+# or a fetch changes (4: a READ unit's paper falls back to NCBI PMC when Europe PMC fails).
+RARE_TOOL="rare.sh@4"
 # EUROPE PMC, the one host outside pequalnp.com and github.com: `paper` fetches a READ unit's paper from it, at the address
 # built here from the unit's checked PMCID (never a url taken whole from the desk), https only, with no key and nothing of
 # the person but the request itself.
 EPMC="https://www.ebi.ac.uk"
 EPMC_PROTO="=https"
+# NCBI PMC, the SECOND source of the same paper (2 Dec: Europe PMC timed out or answered 500 for hours and every read unit
+# stalled): asked only when Europe PMC fails, at the efetch address built here from the same checked PMCID (db=pmc, its
+# number), the same limits, no key. Both serve the same JATS article, so `paper` writes the same plain text from either.
+NCBI="https://eutils.ncbi.nlm.nih.gov"
+NCBI_PROTO="=https"
 # THE IDENTITY DOOR (contract 6b0b39cf7b, 28 Nov): the review Worker on pequalnp.com, the one home of every identity fact.
 REVIEW="https://pequalnp.com/review"
 # The desk's public status file, read by next for one field only: pins, the id tables the desk checks LINK answers against.
@@ -55,7 +61,7 @@ PINS="https://data.pequalnp.com/data/desk/raredx/status.json"
 # PNP_DESK exists only for tools/test_rare.sh, and only a loopback address is taken: an exported variable must never
 # send the agent's login to another host or take its statements from there.
 if [ -n "${PNP_DESK:-}" ]; then
-  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; REVIEW="$PNP_DESK/review"; PINS="$PNP_DESK/data/desk/raredx/status.json"; EPMC="$PNP_DESK"; EPMC_PROTO="=http"
+  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; REVIEW="$PNP_DESK/review"; PINS="$PNP_DESK/data/desk/raredx/status.json"; EPMC="$PNP_DESK"; EPMC_PROTO="=http"; NCBI="$PNP_DESK"; NCBI_PROTO="=http"
   else echo "PNP_DESK is set but is not a loopback test address (http://127.0.0.1:<port>); refusing" >&2; exit 1; fi
 fi
 # PYTHON3 MUST RUN, checked before anything else is read, sent or written: on Windows the Microsoft Store "python3" stub
@@ -728,8 +734,10 @@ elif op == "paper":
     import xml.etree.ElementTree as ET
     uid = sys.argv[3]; d, _ = load(state, uid)
     try: root = ET.parse(os.path.join(state, uid + ".paper.xml")).getroot()
-    except Exception: stop("REFUSED: what Europe PMC sent for %s is not XML that can be read. Run paper again later, or give it back: tools/rare.sh release %s other" % (uid, uid), 2)
+    except Exception: stop("REFUSED: what the paper's source sent for %s is not XML that can be read. Run paper again later, or give it back: tools/rare.sh release %s other" % (uid, uid), 2)
     tag = lambda e: e.tag.rsplit("}", 1)[-1] if isinstance(e.tag, str) else ""
+    # NCBI efetch wraps the one article in <pmc-articleset>; the article inside is what Europe PMC sends whole
+    if tag(root) == "pmc-articleset": root = next((c for c in root if tag(c) == "article"), root)
     def text(e): return collapse("".join(x for x in re.sub(r"\s+", " ", "".join(e.itertext())) if unicodedata.category(x) not in BAD))
     out, titles = [], []
     def walk(e):
@@ -883,15 +891,17 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     py next
     ;;
   show) held "${2:-}"; py show "$2" ;;
-  # THE PAPER of a READ unit, from Europe PMC: the address built from the unit's checked PMCID, https only (redirects too),
-  # 60 s and 20 MB at most, failing on an HTTP error, no key header; fetched to a private temporary file, then kept as
-  # .pnp/raredx/<unit>.paper.xml, and its plain text written beside it.
+  # THE PAPER of a READ unit, from Europe PMC, else from NCBI PMC efetch: each address built from the unit's checked PMCID,
+  # https only (redirects too), 60 s and 20 MB at most, failing on an HTTP error, no key header; fetched to a private
+  # temporary file, then kept as .pnp/raredx/<unit>.paper.xml, and its plain text written beside it.
   paper)
     held "${2:-}"; pmc="$(py pmcid "$2")" || exit $?
     [[ "$pmc" =~ ^PMC[0-9]{1,9}$ ]] || { echo "no PMCID for $2" >&2; exit 1; }
     tmpp="$(mktemp "$RXS/.paper.XXXXXXXX")"; TMPS+=("$tmpp")
     curl -sS -f -m 60 --proto "$EPMC_PROTO" --proto-redir "$EPMC_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$EPMC/europepmc/webservices/rest/$pmc/fullTextXML" \
-      || { echo "the paper could not be fetched from Europe PMC (www.ebi.ac.uk); try again in a minute, or give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
+      || { curl -sS -f -m 60 --proto "$NCBI_PROTO" --proto-redir "$NCBI_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$NCBI/entrez/eutils/efetch.fcgi?db=pmc&id=${pmc#PMC}" \
+             && echo "note: Europe PMC failed; the paper came from NCBI PMC (eutils.ncbi.nlm.nih.gov), the same article" >&2; } \
+      || { echo "the paper could not be fetched from Europe PMC (www.ebi.ac.uk) or NCBI PMC (eutils.ncbi.nlm.nih.gov); try again in a minute, or give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
     [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ] || { echo "the paper is larger than 20 MB and was not kept; give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
     mv "$tmpp" "$RXS/$2.paper.xml"; py paper "$2"
     ;;

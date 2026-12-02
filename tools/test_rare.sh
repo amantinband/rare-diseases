@@ -29,13 +29,15 @@ fail() { echo "FAIL: $1"; [ -f "${t:-/nonexistent}/out" ] && { echo "--- stdout"
 # 1. THE SCRIPT, READ AS TEXT
 code="$(grep -vE '^\s*#' "$script")"
 hosts="$(tr -d '\\' < "$script" | grep -oE 'https?://[A-Za-z0-9.-]+' | sort -u | tr '\n' ' ')"
-[ "$hosts" = "http://127.0.0.1 https://data.pequalnp.com https://gist.github.com https://github.com https://pequalnp.com https://www.ebi.ac.uk " ] || fail "the script names a host it should not: $hosts"
-[ "$(printf '%s\n' "$code" | grep -c 'curl ')" = 6 ] || fail "the number of curl calls changed"
-printf '%s\n' "$code" | grep 'curl ' | grep -vqE '"\$(RX|url|PINS)|\$RX/|"\$REVIEW/identity/|"\$EPMC/europepmc/webservices/rest/\$pmc/fullTextXML"' && fail "a curl call does not go to the desk, the identity door or a READ unit's Europe PMC paper"
+[ "$hosts" = "http://127.0.0.1 https://data.pequalnp.com https://eutils.ncbi.nlm.nih.gov https://gist.github.com https://github.com https://pequalnp.com https://www.ebi.ac.uk " ] || fail "the script names a host it should not: $hosts"
+[ "$(printf '%s\n' "$code" | grep -c 'curl ')" = 7 ] || fail "the number of curl calls changed"
+printf '%s\n' "$code" | grep 'curl ' | grep -vqE '"\$(RX|url|PINS)|\$RX/|"\$REVIEW/identity/|"\$EPMC/europepmc/webservices/rest/\$pmc/fullTextXML"|"\$NCBI/entrez/eutils/efetch\.fcgi\?db=pmc&id=\$\{pmc#PMC\}"' && fail "a curl call does not go to the desk, the identity door or a READ unit's Europe PMC or NCBI PMC paper"
 # A READ unit's paper is the one call outside pequalnp.com: built here from the unit's checked PMCID, never a url taken whole
 # from the desk, https only, no key header, at most 20 MB and 60 s.
 grep -qxF 'EPMC="https://www.ebi.ac.uk"' "$script" && [ "$(printf '%s\n' "$code" | grep 'curl ' | grep -c 'EPMC')" = 1 ] \
   && printf '%s\n' "$code" | grep 'curl ' | grep 'EPMC' | grep -F -- '-m 60' | grep -F -- '--max-filesize 20971520' | grep -F -- '--proto "$EPMC_PROTO"' | grep -vqF 'KH' || fail "the paper fetch is not the Europe PMC one: https only, 60 s, 20 MB, no key"
+grep -qxF 'NCBI="https://eutils.ncbi.nlm.nih.gov"' "$script" && [ "$(printf '%s\n' "$code" | grep 'curl ' | grep -c 'NCBI')" = 1 ] \
+  && printf '%s\n' "$code" | grep 'curl ' | grep 'NCBI' | grep -F -- '-m 60' | grep -F -- '--max-filesize 20971520' | grep -F -- '--proto "$NCBI_PROTO"' | grep -vqF 'KH' || fail "the paper's second fetch is not the NCBI PMC one: https only, 60 s, 20 MB, no key"
 grep -qxF 'REVIEW="https://pequalnp.com/review"' "$script" || fail "the identity door is another address"
 # gist.github.com is only the pattern the address gh prints is matched against: the script never connects to it.
 grep -qxF 'PINS="https://data.pequalnp.com/data/desk/raredx/status.json"' "$script" || fail "the desk's pins are read from another address"
@@ -160,13 +162,13 @@ for c in pnp nope; do run --cause "$c" next; [ "$rc" = 1 ] && grep -q 'unknown c
 [ ! -s "$t/desk/log" ] || fail "the desk was called for a refused cause"
 run submit L-t-1; [ "$rc" = 0 ] && [ ! -s "$t/desk/log" ] && grep -q '^rare.sh: one command' "$t/out" || fail "a P = NP verb did something"
 run --cause raredx next; [ "$rc" = 0 ] || fail "next with --cause raredx"
-grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@3$' "$t/desk/log" || fail "next --cause raredx asked the desk wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@4$' "$t/desk/log" || fail "next --cause raredx asked the desk wrongly: $(cat "$t/desk/log")"
 
 fresh; unit_link "$S1" | routes
 run next; [ "$rc" = 0 ] || fail "next"
 grep -q "^UNIT       $U1" "$t/out" && grep -qF "$FIXED" "$t/out" && grep -qF 'MENTION    bytes 14..27 of the passage:' "$t/out" && grep -qxF 'Fabry disease' "$t/out" && grep -q 'EXPECT     disease' "$t/out" || fail "next does not show the unit"
 grep -q "tools/rare.sh answer $U1 <file>" "$t/out" && ! grep -q 'pnp.sh' "$t/out" || fail "next does not name rare.sh"
-grep -q "^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@3$" "$t/desk/log" || fail "next asked the desk wrongly: $(cat "$t/desk/log")"
+grep -q "^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@4$" "$t/desk/log" || fail "next asked the desk wrongly: $(cat "$t/desk/log")"
 cmp -s "$t/repo/.pnp/raredx/$U1.passage.txt" <(printf '%s' "$P1") || fail "the passage file is not the exact passage bytes"
 run span "$U1" "Fabry disease"; [ "$rc" = 0 ] && grep -qF '{"start": 14, "end": 27, "quote": "Fabry disease"}' "$t/out" || fail "span"
 run span "$U1" "Gaucher"; [ "$rc" = 1 ] || fail "span of words not in the passage"
@@ -181,7 +183,7 @@ printf '{"id": "MONDO:0010526", "why": "x"}' > "$t/a.json"; run answer "$U1" "$t
 printf '{"id": NaN}' > "$t/a.json"; run answer "$U1" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'not strict JSON' "$t/err" || fail "NaN was not refused"
 [ ! -s "$t/desk/log" ] || fail "a refused answer reached the desk: $(cat "$t/desk/log")"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; run answer "$U1" "$t/a.json"; [ "$rc" = 0 ] && grep -q '^answered' "$t/out" && grep -q 'Next: tools/rare.sh next' "$t/out" || fail "a good answer"
-grep -q '^POST /raredx/answer?lease=lease-1&tool=rare.sh@3$' "$t/desk/log" || fail "the answer went to the wrong door: $(cat "$t/desk/log")"
+grep -q '^POST /raredx/answer?lease=lease-1&tool=rare.sh@4$' "$t/desk/log" || fail "the answer went to the wrong door: $(cat "$t/desk/log")"
 cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the body sent is not the answer file byte for byte"
 [ ! -e "$t/repo/.pnp/raredx/$U1.json" ] || fail "the unit is still held here after its answer"
 # THE KEY, SILENT (contract 6b0b39cf7b 5.1.1): the first next made one secret under .pnp/ (0600, 64 hex) and said so in one
@@ -297,7 +299,7 @@ print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, 
  "POST /raredx/beat": {"status": 200, "body": {"lease": {"id": "lease-2", "expires_at": "2026-11-26T12:40:00Z"}, "next_beat_s": 300}},
  "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "out_of_time"}}}))' "$P2" "$S2" "$U2" "$(len "$P2")" "$FIXED" | routes
 run next --kind extract; [ "$rc" = 0 ] && grep -q '^KIND       extract' "$t/out" && ! grep -q 'MENTIONS' "$t/out" || fail "next of an extract unit (no mentions listed: no MENTIONS line)"
-grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=extract&tool=rare.sh@3$' "$t/desk/log" || fail "next --kind asked wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=extract&tool=rare.sh@4$' "$t/desk/log" || fail "next --kind asked wrongly: $(cat "$t/desk/log")"
 # the field definitions, from schemas/unit.extract.json, one line each, then the rule for optional fields
 python3 -I - "$t/out" <<'PY' || fail "next of an extract unit does not print the field definitions"
 import sys
@@ -318,10 +320,10 @@ claim 22 "Imatinib inhibited KIT" > "$t/a.json"; run check "$U2" "$t/a.json"; [ 
 [ ! -s "$t/desk/log" ] || fail "check reached the desk"
 printf '{"claims": []}' > "$t/a.json"; run check "$U2" "$t/a.json"; [ "$rc" = 0 ] || fail "no claim (an empty list) did not check"
 run beat "$U2"; [ "$rc" = 0 ] && grep -q '^lease until 2026-11-26T12:40:00Z' "$t/out" || fail "beat"
-grep -q '^POST /raredx/beat?lease=lease-2&tool=rare.sh@3$' "$t/desk/log" || fail "beat went to the wrong door"
+grep -q '^POST /raredx/beat?lease=lease-2&tool=rare.sh@4$' "$t/desk/log" || fail "beat went to the wrong door"
 run release "$U2" submitted; [ "$rc" = 1 ] || fail "release as submitted was not refused locally"
 run release "$U2" out_of_time; [ "$rc" = 0 ] && grep -q "released $U2 (out_of_time)" "$t/out" || fail "release"
-grep -q '^POST /raredx/release?lease=lease-2&reason=out_of_time&tool=rare.sh@3$' "$t/desk/log" || fail "release went to the wrong door: $(cat "$t/desk/log")"
+grep -q '^POST /raredx/release?lease=lease-2&reason=out_of_time&tool=rare.sh@4$' "$t/desk/log" || fail "release went to the wrong door: $(cat "$t/desk/log")"
 
 # an EXTRACT unit with its passage's MENTIONS (synthetic): shown numbered inside the frame, first id preferred, the
 # words taken from the passage's bytes and capped; a claim may name only listed ids, each mention inside a cited span
@@ -475,7 +477,7 @@ print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, 
  "POST /raredx/answer": {"status": 200, "body": {"released": u, "reason": "submitted"}}, "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "other"}}}))' "$VT" "$VS" "$UV" "$FIXED" "$1" "$2"; }
 fresh; unit_verify cause same | routes
 run next --kind verify; [ "$rc" = 0 ] || fail "next of a verify unit"
-grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=verify&tool=rare.sh@3$' "$t/desk/log" || fail "next --kind verify asked wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=verify&tool=rare.sh@4$' "$t/desk/log" || fail "next --kind verify asked wrongly: $(cat "$t/desk/log")"
 grep -q "^UNIT       $UV" "$t/out" && grep -q '^KIND       verify' "$t/out" && grep -qF 'PAIR       subject GENE1 (UNIPROT:P10721) | object disease X (MONDO:0010526) | step cause' "$t/out" \
   && grep -q '^POINTS     3 ' "$t/out" && grep -q '^RULE       Pick one relation' "$t/out" && grep -qxF '[ab12:s1] Loss-of-function variants in GENE1 cause disease X in most patients.' "$t/out" || fail "next does not show the verify unit"
 grep -q '^RELATION   one of: increases_activity, increases_amount, decreases, mixed, no_effect, not_stated (binds_no_direction is not' "$t/out" && grep -q '^EVIDENCE   one of: human_patients, human_cells, animal, computational, review_restating' "$t/out" \
@@ -502,7 +504,7 @@ q='{"sid": "ab12:s1", "quote": "Loss-of-function variants"}'; vno "{\"relation\"
 printf '{"relation": "not_stated"}' > "$t/a.json"; run check "$UV" "$t/a.json"; [ "$rc" = 0 ] && grep -q 'well formed for a verify unit' "$t/out" && [ ! -s "$t/desk/log" ] || fail "not_stated alone is a full answer"
 printf '%s' '{"relation": "decreases", "evidence": "human_patients", "population": "germline carriers", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants in GENE1"}, {"sid": "ab12:s2", "quote": "truncating alleles (né)"}]}' > "$t/a.json"
 run answer "$UV" "$t/a.json"; [ "$rc" = 0 ] && grep -q '^answered' "$t/out" || fail "a good verify answer: $(cat "$t/err")"
-grep -q '^POST /raredx/answer?lease=lease-9&tool=rare.sh@3$' "$t/desk/log" && cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the verify answer was not sent byte for byte to the lease"
+grep -q '^POST /raredx/answer?lease=lease-9&tool=rare.sh@4$' "$t/desk/log" && cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the verify answer was not sent byte for byte to the lease"
 # binds_no_direction is an answer for a drug and target (action) pair; the RELATION line names it there
 fresh; unit_verify action same | routes; run next; [ "$rc" = 0 ] && grep -q '^RELATION   one of: increases_activity, increases_amount, decreases, binds_no_direction, mixed' "$t/out" || fail "an action pair does not list binds_no_direction"
 printf '%s' '{"relation": "binds_no_direction", "evidence": "human_cells", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' > "$t/a.json"; run check "$UV" "$t/a.json"; [ "$rc" = 0 ] || fail "binds_no_direction on an action pair: $(cat "$t/err")"
@@ -547,7 +549,7 @@ print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": g, "lease"
  "POST /raredx/answer": {"status": 200, "body": {"released": u, "reason": "submitted"}}, "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "other"}}}))' "$UR" "$FIXED" "$PMC" "$RX_XML" "${1:-pass}"; }
 fresh; unit_read | routes
 run next --kind read; [ "$rc" = 0 ] || fail "next of a read unit"
-grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=read&tool=rare.sh@3$' "$t/desk/log" || fail "next --kind read asked wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=read&tool=rare.sh@4$' "$t/desk/log" || fail "next --kind read asked wrongly: $(cat "$t/desk/log")"
 grep -q "^UNIT       $UR" "$t/out" && grep -q '^KIND       read' "$t/out" && grep -qxF "PAPER      $PMC | license cc-by | https://www.ebi.ac.uk/europepmc/webservices/rest/$PMC/fullTextXML" "$t/out" \
   && grep -q '^POINTS     4 ' "$t/out" && grep -q '^RULE       Report every claim the paper states' "$t/out" && [ ! -e "$t/repo/.pnp/raredx/$UR.passage.txt" ] || fail "next does not show the read unit (or wrote a passage file)"
 python3 -I - "$t/out" <<'PY' || fail "the read unit's questions are not framed, or the types and effects are not taught"
@@ -614,12 +616,31 @@ rno "$(python3 -I -c 'import json,sys; print(json.dumps({"claims": [json.loads(s
 printf '{"claims": []}' > "$t/a.json"; run check "$UR" "$t/a.json"; [ "$rc" = 0 ] && grep -q 'well formed for a read unit' "$t/out" || fail "no claim (an empty list) is a full read answer: $(cat "$t/err")"
 printf '{"claims": [%s, %s]}\n' "$RC1" "$RC2" > "$t/a.json"; run answer "$UR" "$t/a.json"; [ "$rc" = 0 ] && grep -q '^answered' "$t/out" || fail "a good read answer: $(cat "$t/err")"
 grep -q '^note: data/release.UNIPROT.jsonl is missing: UNIPROT:P10721 was not checked here; the desk checks it' "$t/err" || fail "an id whose table the clone lacks was not noted: $(cat "$t/err")"
-grep -q '^POST /raredx/answer?lease=lease-r&tool=rare.sh@3$' "$t/desk/log" && cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the read answer was not sent byte for byte to the lease"
+grep -q '^POST /raredx/answer?lease=lease-r&tool=rare.sh@4$' "$t/desk/log" && cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the read answer was not sent byte for byte to the lease"
 [ ! -e "$t/repo/.pnp/raredx/$UR.json" ] && [ ! -e "$t/repo/.pnp/raredx/$UR.paper.txt" ] || fail "the read unit or its paper is still held after its answer"
 # a row whose paper url is not exactly the Europe PMC url of its pmcid, or whose license is not open, refuses the unit
 for bad in 'g["paper"]["url"]="https://evil.example/PMC1234567/fullTextXML"' 'g["paper"]["license"]="cc-by-nc"' 'g["paper"]["pmcid"]="PMC7654321"' 'g["questions"]=g["questions"]*5' 'g["questions"][0]["kind"]="maybe"' 'g["text"]="a passage"'; do
   fresh; unit_read "$bad" | routes; run next; [ "$rc" = 2 ] && grep -q 'REFUSED: .*not well formed' "$t/err" && [ -z "$(ls "$t/repo/.pnp/raredx" 2>/dev/null | grep -v '^\.')" ] || fail "a malformed read row was taken: $bad"
 done
+# THE SECOND SOURCE (2 Dec: Europe PMC fullTextXML timed out or answered 500 from 12:54Z and every read unit stalled): when
+# Europe PMC fails, paper takes the same article from NCBI PMC efetch (db=pmc, the numeric id, no key) and writes the SAME
+# plain text byte for byte (efetch wraps the article in <pmc-articleset>), so a quote taken from either is one quote.
+RX_EFETCH='<?xml version="1.0" ?>
+<!DOCTYPE pmc-articleset PUBLIC "-//NLM//DTD ARTICLE SET 2.0//EN" "https://dtd.nlm.nih.gov/ncbi/pmc/articleset/nlm-articleset-2.0.dtd">
+<pmc-articleset>'"$(printf '%s' "$RX_XML" | tail -n +3)"'</pmc-articleset>'
+efetch_routes() { python3 -I -c 'import json,sys; r=json.load(sys.stdin); pmc,s,x=sys.argv[1:4]
+r["GET /europepmc/webservices/rest/%s/fullTextXML" % pmc]={"status": int(s), "body": {"error": "upstream"}}
+r["GET /entrez/eutils/efetch.fcgi"]={"status": 200, "body": x}
+print(json.dumps(r))' "$PMC" "$1" "$RX_EFETCH"; }
+fresh; unit_read | efetch_routes 500 | routes; run next --kind read; [ "$rc" = 0 ] || fail "next of a read unit (efetch)"
+: > "$t/desk/log"; run paper "$UR"; [ "$rc" = 0 ] || fail "paper did not fall back to NCBI efetch when Europe PMC answered 500 (rc $rc): $(cat "$t/err")"
+grep -qxF "GET /entrez/eutils/efetch.fcgi?db=pmc&id=${PMC#PMC}" "$t/desk/log" && [ "$(grep ' /entrez/' "$t/desk/keys" | cut -d' ' -f3)" = - ] || fail "the efetch call was not db=pmc and the numeric id, or carried the key: $(cat "$t/desk/log")"
+cmp -s "$t/repo/.pnp/raredx/$UR.paper.txt" <(printf '%s\n' "$RX_TXT") || fail "the efetch paper's text is not byte for byte the Europe PMC one: $(cat "$t/repo/.pnp/raredx/$UR.paper.txt")"
+grep -q 'from NCBI PMC' "$t/err" || fail "paper did not say the text came from NCBI PMC: $(cat "$t/err")"
+# both sources failing: one refusal naming both, nothing written
+fresh; unit_read | efetch_routes 500 | python3 -I -c 'import json,sys; r=json.load(sys.stdin); r["GET /entrez/eutils/efetch.fcgi"]={"status": 502, "body": {"error": "x"}}; print(json.dumps(r))' | routes; run next --kind read
+run paper "$UR"; [ "$rc" = 1 ] && grep -qF 'could not be fetched from Europe PMC (www.ebi.ac.uk) or NCBI PMC (eutils.ncbi.nlm.nih.gov)' "$t/err" && [ ! -e "$t/repo/.pnp/raredx/$UR.paper.txt" ] || fail "both sources failing: $(cat "$t/err")"
+echo "read: Europe PMC failing, the paper comes from NCBI PMC efetch, byte for byte the same text; both failing, one refusal"
 # a plain next takes a read unit too; --kind hypothesize names read among the open kinds
 fresh; unit_read | routes; run next; [ "$rc" = 0 ] && grep -q '^KIND       read' "$t/out" || fail "a plain next of a read unit"
 : > "$t/desk/log"; run next --kind hypothesize; [ "$rc" = 1 ] && grep -qF -- 'verify or read' "$t/err" || fail "the hypothesize refusal does not name read"
@@ -644,11 +665,11 @@ ids() { grep -c ' /review/identity/' "$t/desk/log" || true; }
 mkdir -p "$t/ashim"; for c in curl python3; do r="$(command -v $c)"; printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$t/args.log" "$r" > "$t/ashim/$c"; chmod +x "$t/ashim/$c"; done
 runa() { set +e; (cd "$t/repo" && PATH="$t/ashim:$t/bin:$PATH" PNP_DESK="$D" /bin/bash tools/rare.sh "$@") >"$t/out" 2>"$t/err"; rc=$?; set -e; cat "$t/out" "$t/err" >> "$t/all.out"; }
 fresh; rm -f "$t/gh.log" "$t/gist.in" "$t/gh.token" "$t/args.log" "$t/all.out"; unit_link "$S1" | with_id | routes
-runa next; [ "$rc" = 0 ] && grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@3$' "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = tester ] || fail "next with gh: the handle is not the gh login, kept in .pnp/handle"
+runa next; [ "$rc" = 0 ] && grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@4$' "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = tester ] || fail "next with gh: the handle is not the gh login, kept in .pnp/handle"
 sec="$(cat "$t/repo/.pnp/key")"; b0="$(nb)"; tag="key $(printf '%s' "$sec" | python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:4].upper())')"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; runa answer "$U1" "$t/a.json"
 [ "$rc" = 0 ] || fail "the answer that links did not exit 0 (rc $rc)"
-[ "$(grep -E '^(POST|GET) /r(aredx|eview)/' "$t/desk/log" | tail -4 | tr '\n' '|')" = "POST /raredx/answer?lease=lease-1&tool=rare.sh@3|GET /review/identity/me|POST /review/identity/nonce|POST /review/identity/gist|" ] || fail "the link did not go answer, me, nonce, gist: $(cat "$t/desk/log")"
+[ "$(grep -E '^(POST|GET) /r(aredx|eview)/' "$t/desk/log" | tail -4 | tr '\n' '|')" = "POST /raredx/answer?lease=lease-1&tool=rare.sh@4|GET /review/identity/me|POST /review/identity/nonce|POST /review/identity/gist|" ] || fail "the link did not go answer, me, nonce, gist: $(cat "$t/desk/log")"
 [ "$(cat "$t/desk/body.$((b0 + 2))")" = '{"github_id": "12345", "intent": "link"}' ] || fail "the nonce request is not the gh id with intent link: $(cat "$t/desk/body.$((b0 + 2))")"
 [ "$(cat "$t/desk/body.$((b0 + 3))")" = "{\"gist\": \"$GID\"}" ] || fail "the gist request is not the id gh printed: $(cat "$t/desk/body.$((b0 + 3))")"
 [ "$(cat "$t/gist.in")" = "$NONCE" ] || fail "the gist did not hold exactly the nonce"
@@ -717,7 +738,7 @@ run claim; [ "$rc" = 1 ] && grep -q '^IDENTITY   linking is not open yet' "$t/ou
 # with no gh (not signed in): the handle is the key handle, work goes on, the answer gets the claim offer, no gist
 fresh; touch "$t/gh.off"; rm -f "$t/gist.in"; unit_link "$S1" | with_id | routes; run next; rm -f "$t/gh.off"
 sec="$(cat "$t/repo/.pnp/key")"; kh="k-$(printf 'pequalnp-handle-v1|%s' "$sec" | python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:24])')"
-[ "$rc" = 0 ] && grep -q "^GET /raredx/next?handle=$kh&model=unknown&tool=rare.sh@3\$" "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = "$kh" ] || fail "with no gh the handle is not the key handle: $(cat "$t/desk/log")"
+[ "$rc" = 0 ] && grep -q "^GET /raredx/next?handle=$kh&model=unknown&tool=rare.sh@4\$" "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = "$kh" ] || fail "with no gh the handle is not the key handle: $(cat "$t/desk/log")"
 touch "$t/gh.off"; ans; rm -f "$t/gh.off"
 [ "$rc" = 0 ] && grep -q '^CLAIM ' "$t/out" && ! grep -q 'identity/nonce' "$t/desk/log" && [ ! -e "$t/gist.in" ] || fail "with no gh the answer did not offer the claim, or tried a gist"
 # one clone, one handle: once kept, gh signing in later does not change it
