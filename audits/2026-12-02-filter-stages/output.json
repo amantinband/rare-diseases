@@ -1,0 +1,74 @@
+{
+ "input_sha256": "19f2fd56df3cfb83a85782a746b6f0e8d125248a1f809d45816fa35115270c6b",
+ "as_of": "2026-12-02T05:43:08.598Z",
+ "edges": 5016,
+ "stages": [
+  {
+   "stage": "all",
+   "pairs": 741,
+   "top20_is_whole_stage": false,
+   "pairs_tied_with_the_20th_by_score": 7,
+   "chain_papers": {
+    "top20_overlap": 6,
+    "spearman": 0.975
+   },
+   "direct_papers": {
+    "top20_overlap": 3,
+    "spearman": 0.193,
+    "pairs_with_any": 71
+   }
+  },
+  {
+   "stage": "causal_only",
+   "pairs": 93,
+   "top20_is_whole_stage": false,
+   "pairs_tied_with_the_20th_by_score": 9,
+   "chain_papers": {
+    "top20_overlap": 14,
+    "spearman": 0.964
+   },
+   "direct_papers": {
+    "top20_overlap": 9,
+    "spearman": 0.292,
+    "pairs_with_any": 22
+   }
+  },
+  {
+   "stage": "signed_coherent",
+   "pairs": 20,
+   "top20_is_whole_stage": true,
+   "pairs_tied_with_the_20th_by_score": 0,
+   "chain_papers": {
+    "top20_overlap": 20,
+    "spearman": 0.884
+   },
+   "direct_papers": {
+    "top20_overlap": 20,
+    "spearman": 0.228,
+    "pairs_with_any": 7
+   }
+  },
+  {
+   "stage": "not_already_studied",
+   "pairs": 13,
+   "top20_is_whole_stage": true,
+   "pairs_tied_with_the_20th_by_score": 0,
+   "chain_papers": {
+    "top20_overlap": 13,
+    "spearman": 0.872
+   },
+   "direct_papers": {
+    "top20_overlap": 13,
+    "spearman": null,
+    "pairs_with_any": 0
+   }
+  }
+ ],
+ "not_computable_from_this_file": [
+  "approved drug",
+  "rare disease",
+  "known use (ChEMBL phase 3 or a label)",
+  "incompatible mechanism (ChEMBL action types)",
+  "a listed use on the same mechanism"
+ ]
+}
