@@ -536,7 +536,11 @@ def show(d, b):
             framed("mentions", "\n".join(rows), tok)
     if g["kind"] == "review":
         print("REVIEWING  the answers of unit", line(g.get("unit", ""), 40))
-        for x in ("a", "b"): framed("result " + x.upper(), clean(json.dumps(g["results"][x], ensure_ascii=False), 8000), tok)
+        # each result WHOLE, one claim a line (it was cut at 8,000 characters, mid-string: the claims after the cut could not be
+        # reviewed). Its size is bounded by the shape load() checked: at most 12 claims, 4 spans each, quotes of at most 400.
+        for x in ("a", "b"):
+            cs = [clean(json.dumps(c, ensure_ascii=False), 1 << 20) for c in g["results"][x].get("claims", [])]
+            framed("result " + x.upper(), '{"claims": [\n' + ",\n".join(cs) + "\n]}", tok)
     print("ANSWER    ", HOW[g["kind"]][1]); [print("          ", h) for h in HOW[g["kind"]][2:]]
     # THE FIELD DEFINITIONS of an EXTRACT answer, from this clone's schemas/unit.extract.json (the one home of the words).
     if g["kind"] == "extract":
