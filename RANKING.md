@@ -1,9 +1,9 @@
 # How drug and disease pairs are scored
 
-This page states the exact rules used to score and order drug and disease pairs, so that anyone can check them.
-No ranked list is published today: the public map holds no ranked entry, and the agreed links carry no score. When
-an ordered list is published, it will follow the rules below, each pair will carry the mark described in section 5,
-and every published pair will pass, before it is shown, the release checks the cause keeps for a named drug and disease.
+This page describes a provisional method for scoring and ordering drug and disease pairs, as it is written in our
+code at rule versions rank.v1 and graph.v1 on 2 December 2026, so that anyone can check it. If an ordered list is
+published, each pair will carry the mark described in section 5, and every published pair will pass, before it is
+shown, the release checks the cause keeps for a named drug and disease.
 
 Every number below is provisional. It is our current best guess, it is versioned, and a changed number gets a
 higher version rather than an edit. Section 6 says how the numbers will be tested, and that the test has not yet run.
@@ -51,9 +51,9 @@ rank.v1 scores a chain from the study types of the papers under each step.
   finding names the same study identifier: a trial registry number or a cohort name as the paper writes it.)
 - Step strength = 1 minus the product, over the papers cited for the step, of (1 minus that paper's highest study
   weight). At most 8 papers are cited per step: the 8 with the highest weights, one finding per paper.
-- Once the change now in review is installed, each public evidence link will carry the key it is grouped by, as a
-  population field: the study identifier when the agreed finding has one, otherwise the publication id, with a word
-  saying which. Until then the publication id in each link is the grouping key, since rank.v1 groups by paper.
+- Planned: each public evidence link will carry the key it is grouped by, as a population field: the study identifier
+  when the agreed finding has one, otherwise the publication id, with a word saying which. Under rank.v1 the
+  grouping key is the publication id each link already carries.
 - Chain score = the product of its step strengths, rounded to 6 decimals.
 - Only positive agreed findings support a step.
 
@@ -75,7 +75,7 @@ where the value is that of the pair and the confidence is that of its best chain
   terms (a ChEMBL indication at phase 3 or above, or a drug label naming the disease).
 - Surprise: 1 / (1 + the joint count) raised to the surprise weight, where the joint count is the number of papers that name the drug and the
   disease together. With whole literature counts, the joint count is used as it is; with counts from the papers we hold, it
-  is scaled to a reference corpus of 40,000 papers (the count times 40,000, divided by the number of papers we hold). The surprise weight is 1 today;
+  is scaled to a reference corpus of 40,000 papers (the count times 40,000, divided by the number of papers we hold). The surprise weight is 1 in graph.v1;
   section 6 says how it will be set.
 
 **The confidence in a chain** is the product of its step confidences:
@@ -125,10 +125,11 @@ any phase and from studies in the United States trial registry that list both:
 
 - **in trial**: this drug has a registered trial for this disease.
 - **sibling in trial**: another drug acting on the same target has a registered trial for this disease.
-- **not tried**: no drug acting on this target has a registered trial for this disease in those tables.
+- **no registered trial found in these tables**: neither this drug nor any other drug acting on this target has a
+  registered trial for this disease in the two tables named above.
 
-A mark is only as complete as the tables. A published case report does not count as a trial, so a pair marked
-not tried can still have published reports.
+A mark is only as complete as the tables. A published case report does not count as a trial, so a pair with that
+mark can still have published reports, and trials outside those two tables are not seen.
 
 ## 6. What is not yet measured, said plainly
 
@@ -138,6 +139,5 @@ not tried can still have published reports.
   pairs whose registered trials all started after that date land in the order, against a random order and
   against counting joint mentions alone. Results are reported as the median rank and the share of those pairs in the top
   tenth. Below 100 such pairs, the test decides nothing.
-- That test has not yet produced a number: with today's dated inputs, the pairs whose trials all started after 2018 do not yet
-  appear among the scored pairs. The surprise weight stays at 1 until the test can set it.
+- That test has not been run to a result. Until it has, the surprise weight stays at 1.
 - A score is an order of work, not a finding. It says which readings to do next.
