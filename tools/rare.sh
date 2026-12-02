@@ -730,14 +730,27 @@ elif op == "pmcid":
     uid = sys.argv[3]; d, _ = load(state, uid)
     if d["gap"]["kind"] != "read": stop("%s is not a read unit: only a read unit has a paper to fetch" % uid)
     print(d["gap"]["paper"]["pmcid"])
+# paper <unit> <fetched file> <source> <first|last>: the fetched XML is CHECKED BEFORE anything is kept: it must parse, hold
+# exactly one article (NCBI efetch wraps it in <pmc-articleset>; Europe PMC sends it bare), and that article's own
+# article-id (pmc or pmcid) must be the unit's PMCID; only then are paper.xml and paper.txt written. A copy that fails from
+# the first source is a note and exit 3 (the shell asks the second source); from the last it is a refusal.
 elif op == "paper":
     import xml.etree.ElementTree as ET
-    uid = sys.argv[3]; d, _ = load(state, uid)
-    try: root = ET.parse(os.path.join(state, uid + ".paper.xml")).getroot()
-    except Exception: stop("REFUSED: what the paper's source sent for %s is not XML that can be read. Run paper again later, or give it back: tools/rare.sh release %s other" % (uid, uid), 2)
+    uid, got, src, first = sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] == "first"; d, _ = load(state, uid); pmc = d["gap"]["paper"]["pmcid"]
+    def bad(why):
+        if first: print("note: %s sent no usable copy of %s (%s); asking NCBI PMC" % (src, pmc, why), file=sys.stderr); sys.exit(3)
+        stop("REFUSED: %s sent no usable copy of %s for %s (%s). Run paper again later, or give it back: tools/rare.sh release %s other" % (src, pmc, uid, why, uid), 2)
+    try: raw = open(got, "rb").read(); root = ET.fromstring(raw)
+    except Exception: bad("not XML that can be read")
     tag = lambda e: e.tag.rsplit("}", 1)[-1] if isinstance(e.tag, str) else ""
-    # NCBI efetch wraps the one article in <pmc-articleset>; the article inside is what Europe PMC sends whole
-    if tag(root) == "pmc-articleset": root = next((c for c in root if tag(c) == "article"), root)
+    if tag(root) == "pmc-articleset":
+        arts = [c for c in root if tag(c) == "article"]
+        if len(arts) != 1: bad("%d articles, not one" % len(arts))
+        root = arts[0]
+    if tag(root) != "article": bad("no article")
+    pid = lambda v: "PMC" + v if re.fullmatch(r"[0-9]{1,9}", v) else v
+    ids = {pid((e.text or "").strip()) for e in root.iter() if tag(e) == "article-id" and e.get("pub-id-type") in ("pmc", "pmcid")}
+    if pmc not in ids: bad("the article it holds is not %s" % pmc)
     def text(e): return collapse("".join(x for x in re.sub(r"\s+", " ", "".join(e.itertext())) if unicodedata.category(x) not in BAD))
     out, titles = [], []
     def walk(e):
@@ -761,9 +774,10 @@ elif op == "paper":
         else: titles.insert(0, "Abstract")
     for c in root:
         if tag(c) in ("body", "floats-group"): walk(c)
-    if not [x for x in out if not x.startswith("## ")]: stop("REFUSED: the paper of %s holds no abstract or body text that can be read. Give it back: tools/rare.sh release %s other" % (uid, uid), 2)
+    if not [x for x in out if not x.startswith("## ")]: bad("no abstract or body text that can be read")
     body = ("\n".join(out) + "\n").encode("utf-8")
-    open(os.path.join(state, uid + ".paper.txt"), "wb").write(body)
+    open(os.path.join(state, uid + ".paper.xml"), "wb").write(raw); open(os.path.join(state, uid + ".paper.txt"), "wb").write(body)
+    if not first: print("note: the paper came from %s, the same article (its own id is %s)" % (src, pmc), file=sys.stderr)
     tok = secrets.token_hex(8)
     print("PAPER      .pnp/raredx/%s.paper.txt (%d bytes, %d sections; one paragraph a line, \"## \" before each section title): read it whole" % (uid, len(body), len(titles)))
     print("FRAME      %s: only the lines outside the markers carrying this value come from the script" % tok)
@@ -898,12 +912,13 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     held "${2:-}"; pmc="$(py pmcid "$2")" || exit $?
     [[ "$pmc" =~ ^PMC[0-9]{1,9}$ ]] || { echo "no PMCID for $2" >&2; exit 1; }
     tmpp="$(mktemp "$RXS/.paper.XXXXXXXX")"; TMPS+=("$tmpp")
-    curl -sS -f -m 60 --proto "$EPMC_PROTO" --proto-redir "$EPMC_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$EPMC/europepmc/webservices/rest/$pmc/fullTextXML" \
-      || { curl -sS -f -m 60 --proto "$NCBI_PROTO" --proto-redir "$NCBI_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$NCBI/entrez/eutils/efetch.fcgi?db=pmc&id=${pmc#PMC}" \
-             && echo "note: Europe PMC failed; the paper came from NCBI PMC (eutils.ncbi.nlm.nih.gov), the same article" >&2; } \
+    r=3; if curl -sS -f -m 60 --proto "$EPMC_PROTO" --proto-redir "$EPMC_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$EPMC/europepmc/webservices/rest/$pmc/fullTextXML" \
+      && [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ]; then r=0; py paper "$2" "$tmpp" "Europe PMC" first || r=$?; fi
+    [ "$r" = 3 ] || exit "$r"
+    curl -sS -f -m 60 --proto "$NCBI_PROTO" --proto-redir "$NCBI_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$NCBI/entrez/eutils/efetch.fcgi?db=pmc&id=${pmc#PMC}" \
+      && [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ] \
       || { echo "the paper could not be fetched from Europe PMC (www.ebi.ac.uk) or NCBI PMC (eutils.ncbi.nlm.nih.gov); try again in a minute, or give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
-    [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ] || { echo "the paper is larger than 20 MB and was not kept; give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
-    mv "$tmpp" "$RXS/$2.paper.xml"; py paper "$2"
+    py paper "$2" "$tmpp" "NCBI PMC" last
     ;;
   span) held "${2:-}"; [ -n "${3:-}" ] || { echo "span needs the exact words: tools/rare.sh span $2 <words>" >&2; exit 1; }; py span "$2" "${@:3}" ;;
   check) held "${2:-}"; py check "$2" "${3:?the answer file}" "$RXS/$2.sent.json" ;;

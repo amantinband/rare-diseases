@@ -520,7 +520,7 @@ echo "verify: next shows the pair, points, rule and sentences; span quotes by si
 UR=U-00000000000000e5; PMC=PMC1234567
 RX_XML='<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Archiving and Interchange DTD v1.2 20190208//EN" "JATS-archivearticle1.dtd">
-<article xmlns:xlink="http://www.w3.org/1999/xlink"><front><article-meta><title-group><article-title>A synthetic paper</article-title></title-group>
+<article xmlns:xlink="http://www.w3.org/1999/xlink"><front><article-meta><article-id pub-id-type="pmcid">PMC1234567</article-id><title-group><article-title>A synthetic paper</article-title></title-group>
 <abstract><p>Loss of function variants in GENE1 cause disease X in most of the patients studied here.</p></abstract></article-meta></front>
 <body><sec><title>Results</title><p>Drug A   inhibited
  GENE1 activity in patient <italic>fibroblasts</italic> by half.</p><p>Patients treated with drug A showed improved muscle strength over twelve months.</p>
@@ -640,7 +640,21 @@ grep -q 'from NCBI PMC' "$t/err" || fail "paper did not say the text came from N
 # both sources failing: one refusal naming both, nothing written
 fresh; unit_read | efetch_routes 500 | python3 -I -c 'import json,sys; r=json.load(sys.stdin); r["GET /entrez/eutils/efetch.fcgi"]={"status": 502, "body": {"error": "x"}}; print(json.dumps(r))' | routes; run next --kind read
 run paper "$UR"; [ "$rc" = 1 ] && grep -qF 'could not be fetched from Europe PMC (www.ebi.ac.uk) or NCBI PMC (eutils.ncbi.nlm.nih.gov)' "$t/err" && [ ! -e "$t/repo/.pnp/raredx/$UR.paper.txt" ] || fail "both sources failing: $(cat "$t/err")"
-echo "read: Europe PMC failing, the paper comes from NCBI PMC efetch, byte for byte the same text; both failing, one refusal"
+# AN UNUSABLE SUCCESS from Europe PMC (a 200 that is not XML, or an article that is not this unit's) is no paper: NCBI PMC
+# is asked. A copy is checked BEFORE anything is kept: one article, its own id the unit's PMCID; else nothing is written.
+paper_case() { # $1 the Europe PMC route as JSON, $2 the efetch body; leaves rc, out, err
+  fresh; unit_read | python3 -I -c 'import json,sys; r=json.load(sys.stdin); pmc,e,x=sys.argv[1:4]
+r["GET /europepmc/webservices/rest/%s/fullTextXML" % pmc]=json.loads(e); r["GET /entrez/eutils/efetch.fcgi"]={"status": 200, "body": x}
+print(json.dumps(r))' "$PMC" "$1" "$2" | routes; run next --kind read; run paper "$UR"; }
+WRONG="$(printf '%s' "$RX_XML" | sed 's/PMC1234567</PMC7654321</')"
+paper_case '{"status": 200, "body": "<html>busy</html"}' "$RX_EFETCH"
+[ "$rc" = 0 ] && cmp -s "$t/repo/.pnp/raredx/$UR.paper.txt" <(printf '%s\n' "$RX_TXT") && grep -q 'note: Europe PMC sent no usable copy of PMC1234567 (not XML' "$t/err" || fail "a 200 from Europe PMC that is not XML did not fall back: $(cat "$t/err")"
+paper_case "$(python3 -I -c 'import json,sys; print(json.dumps({"status": 200, "body": sys.argv[1]}))' "$WRONG")" "$RX_EFETCH"
+[ "$rc" = 0 ] && cmp -s "$t/repo/.pnp/raredx/$UR.paper.txt" <(printf '%s\n' "$RX_TXT") && grep -q 'the article it holds is not PMC1234567' "$t/err" || fail "another article from Europe PMC was kept: $(cat "$t/err")"
+for x in "<pmc-articleset>$(printf '%s' "$WRONG" | tail -n +3)</pmc-articleset>" "<pmc-articleset>$(printf '%s' "$RX_XML" | tail -n +3)$(printf '%s' "$RX_XML" | tail -n +3)</pmc-articleset>" '<pmc-articleset></pmc-articleset>' '<eFetchResult><ERROR>x</ERROR></eFetchResult>'; do
+  paper_case '{"status": 500, "body": {"error": "upstream"}}' "$x"
+  [ "$rc" = 2 ] && grep -q 'REFUSED: NCBI PMC sent no usable copy of PMC1234567' "$t/err" && [ ! -e "$t/repo/.pnp/raredx/$UR.paper.txt" ] && [ ! -e "$t/repo/.pnp/raredx/$UR.paper.xml" ] || fail "an unusable efetch copy was kept or not refused ($x): $(cat "$t/err")"; done
+echo "read: Europe PMC failing, the paper comes from NCBI PMC efetch, byte for byte the same text; both failing, one refusal; an unusable success falls back; the wrong article, two articles or none are never kept"
 # a plain next takes a read unit too; --kind hypothesize names read among the open kinds
 fresh; unit_read | routes; run next; [ "$rc" = 0 ] && grep -q '^KIND       read' "$t/out" || fail "a plain next of a read unit"
 : > "$t/desk/log"; run next --kind hypothesize; [ "$rc" = 1 ] && grep -qF -- 'verify or read' "$t/err" || fail "the hypothesize refusal does not name read"
