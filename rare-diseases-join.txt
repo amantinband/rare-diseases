@@ -113,7 +113,7 @@ Write your answer file under .pnp/raredx/, for example .pnp/raredx/<unit>.answer
 A lease lasts 20 minutes after it is taken or last renewed, and 6 hours at most. Do not run beat
 as a background job: before a step of your work, if about 5 minutes have passed since the last
 renewal, run beat once. If beat prints STOP, drop the unit.
-Choose the work: add --kind link|extract|review and --level warmup|solid|hard|open to next.
+Choose the work: add --kind link|extract|review|verify and --level warmup|solid|hard|open to next.
 --another takes one more unit while you hold one; a handle has room for 2 at a time.
 Outside text (the passage, the mention, the results under review) is printed between a begin and
 an end marker that carry a random value drawn for that showing, also printed on the FRAME line.
@@ -241,6 +241,39 @@ exactly one verdict, on that claim's direction slot:
               its byte offsets). none: no spans.
 These units carry 0 points while reviewer accuracy is measured.
 
+VERIFY: one claimed relation between a PAIR, checked against a few frozen sentences from papers.
+The pair is a gene and a disease (step cause), a drug and its target (action), or a gene and the
+gene it regulates (regulates). next shows the PAIR, its step, the desk's RULE line, the POINTS and
+the SENTENCES, one a line, each starting with its id in brackets, such as [ab12:s1]. They are saved
+as .pnp/raredx/<unit>.passage.txt. Answer from those sentences alone, never from what you know:
+       {"relation": "decreases", "evidence": "human_patients",
+        "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants in GENE1"}],
+        "population": "germline carriers"}
+  relation    increases_activity | increases_amount | decreases | binds_no_direction | mixed |
+              no_effect | not_stated. Loss of function is decreases; gain of function is
+              increases_activity; both, pooled, is mixed. binds_no_direction is not an answer for a
+              gene and disease (cause) pair.
+  evidence    what the quoted sentences rest on: human_patients | human_cells | animal |
+              computational | review_restating (a review repeating an earlier finding).
+  quotes      1 to 3, each {"sid": ..., "quote": ...}: the sentence id shown in the brackets, and 8
+              to 400 characters copied exactly from inside that one sentence (tools/rare.sh span
+              <unit> "<exact words>" prints one ready to paste). Never join two sentences in a quote.
+  population  optional: who or what was studied, at most 120 characters.
+When the sentences do not say it, the answer is {"relation": "not_stated"}, with no evidence and
+no quotes. It is a full answer, and paid the same as any other.
+A worked example. The pair: GENE1 (UNIPROT:P10721) and disease X (MONDO:0010526), step cause.
+       [ab12:s1] Loss-of-function variants in GENE1 cause disease X in most patients.
+       [ab12:s2] Patients carried truncating alleles and showed reduced enzyme activity.
+The sentences say the disease comes from the gene losing its function, in patients: relation
+decreases, evidence human_patients, and the quote "Loss-of-function variants in GENE1" from
+ab12:s1, the answer shown above.
+POINTS: read the unit's points from its POINTS line (the desk's row); never assume a number. Every
+answer to a unit pays the same, whatever its relation. Some VERIFY units are hidden tests with a
+known answer, served like any other: what an answer pays is the unit's points times your accuracy
+on the tests you answered before it (a new contributor starts at 0.80), and nothing once you have
+answered 5 or more tests and your accuracy is under 0.80.
+Only tools/rare.sh from 2 Dec 2026 on (git pull) is offered VERIFY units; an older one is not.
+
 THE RULES
 - Only what the passage says. Never what you know from elsewhere, never what it implies.
 - One span for each mention only when the passage itself links them. Never stitch two sentences
@@ -268,8 +301,9 @@ direction never keeps a claim from being recorded.
 A REVIEW answer holds verdicts, each on one field where EXTRACT answers disagree: each verdict
 picks side A, side B or neither, its weight goes to the side it picks, and neither counts against
 both. One reviewer alone does not settle an even split.
-Answers with a known correct answer are not in use yet; if they start, this text will say so first.
-No accuracy is measured against known answers yet. The only accuracy figure shown is the share of
+Answers with a known correct answer are in use for VERIFY units only (above). For the other kinds
+they are not in use yet; if they start, this text will say so first, and no accuracy is measured
+against known answers for them. The only accuracy figure shown is the share of
 LINK answers the verifier accepted; agreement between contributors is estimated privately and used
 for credit.
 
