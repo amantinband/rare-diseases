@@ -1,0 +1,136 @@
+# How drug and disease pairs are scored
+
+This page states the exact rules used to score and order drug and disease pairs, so that anyone can check them.
+No ranked list is published today: the public map holds no ranked entry, and the agreed links carry no score. When
+an ordered list is published, it will follow the rules below, each pair will carry the mark described in section 5,
+and every published pair will pass, before it is shown, the release checks the cause keeps for a named drug and disease.
+
+Every number below is provisional. It is our current best guess, it is versioned, and a changed number gets a
+higher version rather than an edit. Section 6 says how the numbers will be tested, and that the test has not yet run.
+
+Not medical advice. Nothing here establishes that any drug is safe or effective for any disease. Do not use this
+to start, stop or change anyone's treatment; talk to a doctor.
+
+## 1. What a chain is
+
+A chain joins a drug to a rare disease through the body's own parts, one step at a time:
+
+- the drug acts on a gene product (it raises its activity or amount, lowers it, or binds it with no stated direction);
+- in some chains, that gene product acts on a second gene product, with a direction;
+- a gene product's change causes the disease, as a loss of function or a gain of function.
+
+Each step rests on one or both of two kinds of evidence: links that readers agreed on from published papers, and
+entries of curated reference tables (ChEMBL drug mechanisms with their action type; Orphanet gene and disease
+associations with their loss or gain of function class). A chain must contain at least one step agreed by readers;
+a chain built only from reference tables is table work and is not scored.
+
+The directions multiply. Raising a gene product whose loss causes the disease, or lowering one whose gain causes it,
+agrees with the disease. The opposite product disagrees, and that chain is dropped. A step with no known direction
+leaves the whole chain undecided, and it is scored at a discount (section 3).
+
+## 2. rank.v1: the strength of one chain from its papers
+
+rank.v1 scores a chain from the study types of the papers under each step.
+
+| Study type | Weight |
+|---|---|
+| Controlled trial with random assignment | 0.9 |
+| Cohort study | 0.6 |
+| Case-control study | 0.5 |
+| Case series | 0.35 |
+| Animal study | 0.3 |
+| Review | 0.25 |
+| Case report | 0.2 |
+| Cell or tissue study | 0.2 |
+| In silico study | 0.1 |
+| Other | 0.1 |
+
+- Step strength = 1 minus the product, over the distinct papers cited for the step, of (1 minus that paper's highest
+  study weight). At most 8 papers are cited per step, one per study population.
+- Chain score = the product of its step strengths, rounded to 6 decimals.
+- Only positive agreed findings support a step.
+
+The chain shapes rank.v1 accepts are drug, target, disease and drug, target, pathway, disease.
+
+## 3. The graph score: the value of a pair and the confidence in its chain
+
+The graph score orders pairs for the work queue and for review. For a drug and a rare disease:
+
+    score = value times confidence
+
+where the value is that of the pair and the confidence is that of its best chain.
+
+**The value of the pair** multiplies three terms:
+
+- Rarity: 1 when the disease has an Orphanet equivalent in the pinned MONDO release; 0.5 when the tables cannot say.
+  A disease the tables mark as not rare is not scored at all.
+- Unmet need: 1 / (1 + k), where k is the number of drugs already known for the disease or any of its descendant
+  terms (a ChEMBL indication at phase 3 or above, or a drug label naming the disease).
+- Surprise: 1 / (1 + the joint count) raised to the surprise weight, where the joint count is the number of papers that name the drug and the
+  disease together. With whole literature counts, the joint count is used as it is; with counts from the papers we hold, it
+  is scaled to a reference corpus of 40,000 papers (the count times 40,000, divided by the number of papers we hold). The surprise weight is 1 today;
+  section 6 says how it will be set.
+
+**The confidence in a chain** is the product of its step confidences:
+
+| Step evidence | Confidence |
+|---|---|
+| A curated reference entry | 0.95 |
+| An agreed link that holds firm (agreed outright, or agreed again on recheck) | 0.9 |
+| An agreed link that is not yet rechecked | 0.6 |
+| Factor for a step with no stated direction | times 0.5 |
+| Factor for a gene and disease step that is only an association, not a cause | times 0.6 |
+| Factor for a drug and gene product step that no curated mechanism entry carries (a reported downstream effect) | times 0.6 |
+
+The best chain of a pair is the one with the highest confidence among the chains that are not kept out (section 4).
+
+**The value of a question.** Each step with an unknown direction, or resting on one agreement that is not yet rechecked, is a
+question for readers. Its value is the sum, over the pairs whose best chain contains it, of the pair's value times the confidence of the rest of
+that chain, divided by the number of open questions on that chain; the terms are sorted from high to low and each is
+divided by its place in that order. That division keeps one answer about one target from counting as many separate findings when many drugs act on
+that target.
+
+## 4. Pairs kept out of any ordered list, each with its reason
+
+A kept out pair stays in our records with its reason. It is never shown as a scored pair and it asks no question.
+
+1. **Known use.** The drug already has a ChEMBL indication at phase 3 or above, or a label, for the disease, an
+   ancestor term that is itself rare, or any descendant term.
+2. **Already studied in our records.** Readers agreed that a paper reports the drug used in that disease.
+3. **A known treatment on the same mechanism.** Another drug acting on the same target, through the same chain, is
+   a known treatment for the disease. The pair is marked as having a known treatment, and that drug is named.
+4. **Incompatible mechanism.** The drug's ChEMBL action type is read against the gene's role in the disease:
+   - every action of the drug is a releasing agent or a substrate of a gene product the disease loses: the drug
+     needs the very protein that is missing;
+   - every action of the drug is a neutral antagonist of a gene product the disease gains: a receptor that signals
+     without its natural signal molecule is not stopped by blocking that molecule. Inhibitors, inverse agonists and negative modulators
+     are not kept out by this rule.
+5. **Not approved, or not rare.** The drug has no approval for anything (ChEMBL maximum phase 4), or the disease is not
+   rare by the tables.
+
+A pair the tables cannot decide (approval, rarity, known use) is not dropped; it waits, and it is counted.
+
+## 5. The mark on every listed pair
+
+An ordered list shows one drug per mechanism (per target and disease): the drug furthest along in registered trials
+for that disease, then the best score. Every listed pair carries one of three marks, read from ChEMBL indications at
+any phase and from studies in the United States trial registry that list both:
+
+- **in trial**: this drug has a registered trial for this disease.
+- **sibling in trial**: another drug acting on the same target has a registered trial for this disease.
+- **not tried**: no drug acting on this target has a registered trial for this disease in those tables.
+
+A mark is only as complete as the tables. A published case report does not count as a trial, so a pair marked
+not tried can still have published reports.
+
+## 6. What is not yet measured, said plainly
+
+- The study weights of section 2 and the confidences and factors of section 3 are placeholders chosen by us, not
+  fitted to data.
+- They will be tested by a time split: freeze every input at a past date (2018 and 2020), score, and measure where the
+  pairs whose registered trials all started after that date land in the order, against a random order and
+  against counting joint mentions alone. Results are reported as the median rank and the share of those pairs in the top
+  tenth. Below 100 such pairs, the test decides nothing.
+- That test has not yet produced a number: with today's dated inputs, the pairs whose trials all started after 2018 do not yet
+  appear among the scored pairs. The surprise weight stays at 1 until the test can set it.
+- A score is an order of work, not a finding. It says which readings to do next.
