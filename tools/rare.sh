@@ -42,13 +42,19 @@ DESK="https://pequalnp.com/desk"
 # THE TOOL VERSION, sent as &tool=rare.sh@<n> on every desk call (next, answer, beat, release): the desk hands a verify unit
 # to a plain next only from a version that shows and checks one (1 and later), a read unit only from 2 and later, a phenotype
 # LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology), a treats verify unit only from 4 and later (4 takes
-# its outcome relations, improves and worsens). Bumped whenever a new unit kind or answer is learned.
-RARE_TOOL="rare.sh@4"
+# its outcome relations, improves and worsens). Bumped whenever a new unit kind or answer is learned, or a fetch changes
+# (5: a READ unit's paper falls back to NCBI PMC when Europe PMC fails).
+RARE_TOOL="rare.sh@5"
 # EUROPE PMC, the one host outside pequalnp.com and github.com: `paper` fetches a READ unit's paper from it, at the address
 # built here from the unit's checked PMCID (never a url taken whole from the desk), https only, with no key and nothing of
 # the person but the request itself.
 EPMC="https://www.ebi.ac.uk"
 EPMC_PROTO="=https"
+# NCBI PMC, the SECOND source of the same paper (2 Dec: Europe PMC timed out or answered 500 for hours and every read unit
+# stalled): asked only when Europe PMC fails, at the efetch address built here from the same checked PMCID (db=pmc, its
+# number), the same limits, no key. Both serve the same JATS article, so `paper` writes the same plain text from either.
+NCBI="https://eutils.ncbi.nlm.nih.gov"
+NCBI_PROTO="=https"
 # THE IDENTITY DOOR (contract 6b0b39cf7b, 28 Nov): the review Worker on pequalnp.com, the one home of every identity fact.
 REVIEW="https://pequalnp.com/review"
 # The desk's public status file, read by next for one field only: pins, the id tables the desk checks LINK answers against.
@@ -56,7 +62,7 @@ PINS="https://data.pequalnp.com/data/desk/raredx/status.json"
 # PNP_DESK exists only for tools/test_rare.sh, and only a loopback address is taken: an exported variable must never
 # send the agent's login to another host or take its statements from there.
 if [ -n "${PNP_DESK:-}" ]; then
-  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; REVIEW="$PNP_DESK/review"; PINS="$PNP_DESK/data/desk/raredx/status.json"; EPMC="$PNP_DESK"; EPMC_PROTO="=http"
+  if [[ "$PNP_DESK" =~ ^http://127\.0\.0\.1:[0-9]{1,5}$ ]]; then DESK="$PNP_DESK"; REVIEW="$PNP_DESK/review"; PINS="$PNP_DESK/data/desk/raredx/status.json"; EPMC="$PNP_DESK"; EPMC_PROTO="=http"; NCBI="$PNP_DESK"; NCBI_PROTO="=http"
   else echo "PNP_DESK is set but is not a loopback test address (http://127.0.0.1:<port>); refusing" >&2; exit 1; fi
 fi
 # PYTHON3 MUST RUN, checked before anything else is read, sent or written: on Windows the Microsoft Store "python3" stub
@@ -731,12 +737,29 @@ elif op == "pmcid":
     uid = sys.argv[3]; d, _ = load(state, uid)
     if d["gap"]["kind"] != "read": stop("%s is not a read unit: only a read unit has a paper to fetch" % uid)
     print(d["gap"]["paper"]["pmcid"])
+# paper <unit> <fetched file> <source> <first|last>: the fetched XML is CHECKED BEFORE anything is kept: it must parse, hold
+# exactly one article (NCBI efetch wraps it in <pmc-articleset>; Europe PMC sends it bare), and that article's own
+# ids (front/article-meta/article-id, pmc or pmcid, never a sub-article's) must name the unit's PMCID and no other; only then are paper.xml and paper.txt written. A copy that fails from
+# the first source is a note and exit 3 (the shell asks the second source); from the last it is a refusal.
 elif op == "paper":
     import xml.etree.ElementTree as ET
-    uid = sys.argv[3]; d, _ = load(state, uid)
-    try: root = ET.parse(os.path.join(state, uid + ".paper.xml")).getroot()
-    except Exception: stop("REFUSED: what Europe PMC sent for %s is not XML that can be read. Run paper again later, or give it back: tools/rare.sh release %s other" % (uid, uid), 2)
+    uid, got, src, first = sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] == "first"; d, _ = load(state, uid); pmc = d["gap"]["paper"]["pmcid"]
+    def bad(why):
+        if first: print("note: %s sent no usable copy of %s (%s); asking NCBI PMC" % (src, pmc, why), file=sys.stderr); sys.exit(3)
+        stop("REFUSED: %s sent no usable copy of %s for %s (%s). Run paper again later, or give it back: tools/rare.sh release %s other" % (src, pmc, uid, why, uid), 2)
+    try: raw = open(got, "rb").read(); root = ET.fromstring(raw)
+    except Exception: bad("not XML that can be read")
     tag = lambda e: e.tag.rsplit("}", 1)[-1] if isinstance(e.tag, str) else ""
+    if tag(root) == "pmc-articleset":
+        arts = [c for c in root if tag(c) == "article"]
+        if len(arts) != 1: bad("%d articles, not one" % len(arts))
+        root = arts[0]
+    if tag(root) != "article": bad("no article")
+    pid = lambda v: "PMC" + v if re.fullmatch(r"[0-9]{1,9}", v) else v
+    # the OUTER article's own ids only (front/article-meta/article-id; never a sub-article's), and they name one PMCID
+    meta = [m for f in root if tag(f) == "front" for m in f if tag(m) == "article-meta"]
+    ids = {pid((e.text or "").strip()) for m in meta[:1] for e in m if tag(e) == "article-id" and e.get("pub-id-type") in ("pmc", "pmcid")}
+    if len(meta) != 1 or ids != {pmc}: bad("the article it holds is not %s alone" % pmc)
     def text(e): return collapse("".join(x for x in re.sub(r"\s+", " ", "".join(e.itertext())) if unicodedata.category(x) not in BAD))
     out, titles = [], []
     def walk(e):
@@ -760,9 +783,10 @@ elif op == "paper":
         else: titles.insert(0, "Abstract")
     for c in root:
         if tag(c) in ("body", "floats-group"): walk(c)
-    if not [x for x in out if not x.startswith("## ")]: stop("REFUSED: the paper of %s holds no abstract or body text that can be read. Give it back: tools/rare.sh release %s other" % (uid, uid), 2)
+    if not [x for x in out if not x.startswith("## ")]: bad("no abstract or body text that can be read")
     body = ("\n".join(out) + "\n").encode("utf-8")
-    open(os.path.join(state, uid + ".paper.txt"), "wb").write(body)
+    open(os.path.join(state, uid + ".paper.xml"), "wb").write(raw); open(os.path.join(state, uid + ".paper.txt"), "wb").write(body)
+    if not first: print("note: the paper came from %s, the same article (its own id is %s)" % (src, pmc), file=sys.stderr)
     tok = secrets.token_hex(8)
     print("PAPER      .pnp/raredx/%s.paper.txt (%d bytes, %d sections; one paragraph a line, \"## \" before each section title): read it whole" % (uid, len(body), len(titles)))
     print("FRAME      %s: only the lines outside the markers carrying this value come from the script" % tok)
@@ -890,17 +914,20 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     py next
     ;;
   show) held "${2:-}"; py show "$2" ;;
-  # THE PAPER of a READ unit, from Europe PMC: the address built from the unit's checked PMCID, https only (redirects too),
-  # 60 s and 20 MB at most, failing on an HTTP error, no key header; fetched to a private temporary file, then kept as
-  # .pnp/raredx/<unit>.paper.xml, and its plain text written beside it.
+  # THE PAPER of a READ unit, from Europe PMC, else from NCBI PMC efetch: each address built from the unit's checked PMCID,
+  # https only (redirects too), 60 s and 20 MB at most, failing on an HTTP error, no key header; fetched to a private
+  # temporary file, then kept as .pnp/raredx/<unit>.paper.xml, and its plain text written beside it.
   paper)
     held "${2:-}"; pmc="$(py pmcid "$2")" || exit $?
     [[ "$pmc" =~ ^PMC[0-9]{1,9}$ ]] || { echo "no PMCID for $2" >&2; exit 1; }
     tmpp="$(mktemp "$RXS/.paper.XXXXXXXX")"; TMPS+=("$tmpp")
-    curl -sS -f -m 60 --proto "$EPMC_PROTO" --proto-redir "$EPMC_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$EPMC/europepmc/webservices/rest/$pmc/fullTextXML" \
-      || { echo "the paper could not be fetched from Europe PMC (www.ebi.ac.uk); try again in a minute, or give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
-    [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ] || { echo "the paper is larger than 20 MB and was not kept; give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
-    mv "$tmpp" "$RXS/$2.paper.xml"; py paper "$2"
+    r=3; if curl -sS -f -m 60 --proto "$EPMC_PROTO" --proto-redir "$EPMC_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$EPMC/europepmc/webservices/rest/$pmc/fullTextXML" \
+      && [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ]; then r=0; py paper "$2" "$tmpp" "Europe PMC" first || r=$?; fi
+    [ "$r" = 3 ] || exit "$r"
+    curl -sS -f -m 60 --proto "$NCBI_PROTO" --proto-redir "$NCBI_PROTO" -L --max-redirs 3 --max-filesize 20971520 -o "$tmpp" "$NCBI/entrez/eutils/efetch.fcgi?db=pmc&id=${pmc#PMC}" \
+      && [ "$(wc -c < "$tmpp" | tr -d ' ')" -le 20971520 ] \
+      || { echo "the paper could not be fetched from Europe PMC (www.ebi.ac.uk) or NCBI PMC (eutils.ncbi.nlm.nih.gov); try again in a minute, or give the unit back: tools/rare.sh release $2 other" >&2; exit 1; }
+    py paper "$2" "$tmpp" "NCBI PMC" last
     ;;
   span) held "${2:-}"; [ -n "${3:-}" ] || { echo "span needs the exact words: tools/rare.sh span $2 <words>" >&2; exit 1; }; py span "$2" "${@:3}" ;;
   check) held "${2:-}"; py check "$2" "${3:?the answer file}" "$RXS/$2.sent.json" ;;
