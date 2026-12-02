@@ -160,4 +160,10 @@ still have case reports, and studies outside those sources are not seen.
   against counting joint mentions alone. Results are reported as the median rank and the share of those pairs in the top
   tenth. Below 100 such pairs, the test decides nothing.
 - That test has not been run to a result. Until it has, the surprise weight stays at 1.
+- A forward test runs beside it, because a past cutoff can only judge evidence that existed before it. The full
+  ordered list, with the pairs kept out and their reasons, is frozen on 2 December 2026 as a dated snapshot, identified
+  by a cryptographic hash of its contents. Each month it is scored against the registry studies posted after
+  that date, matched by the rule of section 5: how many of those pairs fall in the top tenth of the order, against
+  1,000 shuffled orders of the same list (the mean and the 95 percent band). The opening monthly result is due on
+  2 January 2027. Below 100 such registrations it decides nothing, and it is reported as counts and bands only.
 - A score is an order of work, not a finding. It says which readings to do next.
