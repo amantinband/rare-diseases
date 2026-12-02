@@ -176,4 +176,11 @@ still have case reports, and studies outside those sources are not seen.
   for the strength order and for 1,000 shuffled orders (the mean and the 95 percent band) are reported beside it, as
   description only. The opening monthly result is planned for 2 January 2027; below 100 registrations it is reported
   as counts only. Each frozen file is identified by a cryptographic hash of its contents, kept with our records.
+- Amendment, dated 2 December 2026, made before any outcome exists (a point raised by an outside reader): the unit of
+  analysis is the registry study, not the pair, because one study can match several pairs. A study counts once, as a
+  hit for an order when any pair it matches falls in that order's top tenth; the studies that are a hit for one order
+  and not the other go into the exact one-sided sign test. A second count is reported beside it as a sensitivity
+  check, so that one drug with many near-duplicate pairs cannot dominate: each drug (by its parent compound) and each
+  disease (merged with its MONDO descendant terms) contributes at most one hit. The frozen orders are unchanged by this
+  amendment: the grouping is applied when the result is computed, never to the orders themselves.
 - A score is an order of work, not a finding. It says which readings to do next.
