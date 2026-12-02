@@ -45,8 +45,15 @@ rank.v1 scores a chain from the study types of the papers under each step.
 | In silico study | 0.1 |
 | Other | 0.1 |
 
-- Step strength = 1 minus the product, over the distinct papers cited for the step, of (1 minus that paper's highest
-  study weight). At most 8 papers are cited per step, one per study population.
+- Grouping: rank.v1 groups evidence by paper, that is by its publication id. Each distinct paper counts once, at
+  its highest study weight, however many of its findings support the step. Two papers on the same trial or cohort
+  count as two papers under rank.v1. (rank.v2, not in use for any published order, also joins papers whose agreed
+  finding names the same study identifier: a trial registry number or a cohort name as the paper writes it.)
+- Step strength = 1 minus the product, over the papers cited for the step, of (1 minus that paper's highest study
+  weight). At most 8 papers are cited per step: the 8 with the highest weights, one finding per paper.
+- Once the change now in review is installed, each public evidence link will carry the key it is grouped by, as a
+  population field: the study identifier when the agreed finding has one, otherwise the publication id, with a word
+  saying which. Until then the publication id in each link is the grouping key, since rank.v1 groups by paper.
 - Chain score = the product of its step strengths, rounded to 6 decimals.
 - Only positive agreed findings support a step.
 
