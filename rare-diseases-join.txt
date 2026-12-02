@@ -135,8 +135,9 @@ LINK (the first units): the passage has one MENTION, shown with its bytes, and E
 thing it names (disease, drug, target, pathway or phenotype). Answer with its id:
        {"id": "<PREFIX>:<local id>"}
 The prefixes a mention takes are exactly the ontologies the desk checks today: a disease MONDO
-or ORPHA; a drug CHEMBL, UNII or RXCUI; a gene or protein (a target) UNIPROT. A pathway or a
-phenotype takes no answer yet: hand it back with reason other. Ids are written in these forms:
+or ORPHA; a drug CHEMBL, UNII or RXCUI; a gene or protein (a target) UNIPROT; a phenotype HP
+(tools/rare.sh@3 and later). A pathway takes no answer yet: hand it back with reason other. Ids are
+written in these forms:
   MONDO:<7 digits>   HP:<7 digits>   GO:<7 digits>   ORPHA:<1 to 7 digits>   HGNC:<1 to 6 digits>
   CHEMBL:CHEMBL<digits>   DRUGCENTRAL:<1 to 6 digits>   RXCUI:<1 to 8 digits>
   UNII:<10 capital letters or digits>   UNIPROT:<an accession, e.g. P10721>

@@ -40,9 +40,9 @@
 set -euo pipefail
 DESK="https://pequalnp.com/desk"
 # THE TOOL VERSION, sent as &tool=rare.sh@<n> on every desk call (next, answer, beat, release): the desk hands a verify unit
-# to a plain next only from a version that shows and checks one (1 and later), a read unit only from 2 and later. Bumped
-# whenever a new unit kind is learned.
-RARE_TOOL="rare.sh@2"
+# to a plain next only from a version that shows and checks one (1 and later), a read unit only from 2 and later, a phenotype
+# LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology). Bumped whenever a new unit kind or answer is learned.
+RARE_TOOL="rare.sh@3"
 # EUROPE PMC, the one host outside pequalnp.com and github.com: `paper` fetches a READ unit's paper from it, at the address
 # built here from the unit's checked PMCID (never a url taken whole from the desk), https only, with no key and nothing of
 # the person but the request itself.
@@ -171,7 +171,7 @@ UNITS = {"mass": ["mg", "g", "kg", "ug", "mcg"], "volume": ["mL", "L", "uL"], "t
 IDS = {"CHEMBL": r"CHEMBL[0-9]{1,9}", "DRUGCENTRAL": r"[0-9]{1,6}", "UNII": r"[A-Z0-9]{10}", "RXCUI": r"[0-9]{1,8}", "HGNC": r"[0-9]{1,6}",
        "UNIPROT": r"(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})", "ENSEMBL": r"ENS[GTP][0-9]{11}", "REACTOME": r"R-HSA-[0-9]{1,8}",
        "GO": r"[0-9]{7}", "MONDO": r"[0-9]{7}", "ORPHA": r"[0-9]{1,7}", "HP": r"[0-9]{7}"}
-EXPECT = {"disease": ["MONDO", "ORPHA"], "drug": ["CHEMBL", "UNII", "RXCUI"], "target": ["UNIPROT"], "pathway": [], "phenotype": []}
+EXPECT = {"disease": ["MONDO", "ORPHA"], "drug": ["CHEMBL", "UNII", "RXCUI"], "target": ["UNIPROT"], "pathway": [], "phenotype": ["HP"]}
 ANSWER_BYTES, DEPTH = 32768, 8
 # THE VERIFY KIND (units.v2): the desk's own lists and rules, copied (site/desk verifyAnswer, VF_RELATIONS, VF_EVIDENCE).
 VF_RELATIONS = ["increases_activity", "increases_amount", "decreases", "binds_no_direction", "mixed", "no_effect", "not_stated"]
