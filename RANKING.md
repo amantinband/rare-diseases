@@ -129,14 +129,15 @@ A pair the tables cannot decide (approval, rarity, listed use) is not dropped; i
 ## 5. The mark on every listed pair
 
 An ordered list shows one drug per mechanism (per target and disease), then the best score. Every listed pair carries
-one mark, taken in the order of the list below, read from two sources kept apart: studies in the United States trial registry that
-list both the drug and the disease, with their registry identifiers (a registry listing), and ChEMBL indication records
-at a clinical phase (a listed phase, whose registration is not checked). A registry study is matched to a pair only
-exactly: the disease through an equivalent medical subject heading, or the exact MONDO label or synonym of the disease or a
-descendant term; the drug by its ChEMBL name in the study's intervention search. The study identifiers are shown with
-the mark.
+one mark, taken in the order of the list below. The registry and phase marks read two sources kept apart: studies in
+the United States trial registry that list both the drug and the disease (a registry listing), and ChEMBL indication
+records at a clinical phase (a listed phase, whose registration is not checked). The intended match for a registry
+study is exact (the disease through an equivalent medical subject heading, or the exact MONDO label or synonym of the
+disease or a descendant term; the drug by its ChEMBL name), with the study identifiers shown beside the mark; this is
+a design, pending separate evidence that it is implemented and displayed so. The named-together mark reads the whole
+literature instead.
 
-- **registry-listed**: a registry study lists this drug and this disease; its identifiers are shown. A listing says a
+- **registry-listed**: a registry study lists this drug and this disease. A listing says a
   study was registered; it does not say the study ran, is running, or found anything.
 - **clinical phase listed**: a ChEMBL record lists this drug for this disease at a clinical phase; no registry
   identifier was checked.
@@ -160,10 +161,11 @@ still have case reports, and studies outside those sources are not seen.
   against counting joint mentions alone. Results are reported as the median rank and the share of those pairs in the top
   tenth. Below 100 such pairs, the test decides nothing.
 - That test has not been run to a result. Until it has, the surprise weight stays at 1.
-- A forward test runs beside it, because a past cutoff can only judge evidence that existed before it. The full
-  ordered list, with the pairs kept out and their reasons, is frozen on 2 December 2026 as a dated snapshot, identified
-  by a cryptographic hash of its contents. Each month it is scored against the registry studies posted after
-  that date, matched by the rule of section 5: how many of those pairs fall in the top tenth of the order, against
-  1,000 shuffled orders of the same list (the mean and the 95 percent band). The opening monthly result is due on
-  2 January 2027. Below 100 such registrations it decides nothing, and it is reported as counts and bands only.
+- A forward test is planned beside it, because a past cutoff can only judge evidence that existed before it. The
+  intended protocol: the full ordered list, with the pairs kept out and their reasons, is frozen as a dated snapshot
+  identified by a cryptographic hash of its contents; each month it is scored against the registry studies posted
+  after that date, matched by the rule of section 5: how many of those pairs fall in the top tenth of the order,
+  against 1,000 shuffled orders of the same list (the mean and the 95 percent band). The opening monthly result is
+  planned for 2 January 2027. Below 100 such registrations it decides nothing, and it is reported as counts and bands
+  only.
 - A score is an order of work, not a finding. It says which readings to do next.
