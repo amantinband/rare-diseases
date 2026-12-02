@@ -71,6 +71,9 @@ where the value is that of the pair and the confidence is that of its best chain
 
 - Rarity: 1 when the disease has an Orphanet equivalent in the pinned MONDO release; 0.5 when the tables cannot say.
   A disease the tables mark as not rare is not scored at all.
+  Stated limit: rarity is a yes or no, not a size. No prevalence class or point estimate is used, because the tables
+  the method reads hold no Orphanet prevalence data; at graph.v1 on 2 December 2026, 0 of the 307 diseases in the
+  scored set carried one. Two very different sizes of rare disease score the same here.
 - Unmet need: 1 / (1 + k), where k is the number of drugs already known for the disease or any of its descendant
   terms (a ChEMBL indication at phase 3 or above, or a drug label naming the disease).
 - Surprise: 1 / (1 + the joint count) raised to the surprise weight, where the joint count is the number of papers that name the drug and the
