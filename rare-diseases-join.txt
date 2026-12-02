@@ -245,7 +245,8 @@ VERIFY: one claimed relation between a PAIR, checked against a few frozen senten
 The pair is a gene and a disease (step cause), a drug and its target (action), or a gene and the
 gene it regulates (regulates). next shows the PAIR, its step, the desk's RULE line, the POINTS and
 the SENTENCES, one a line, each starting with its id in brackets, such as [ab12:s1]. They are saved
-as .pnp/raredx/<unit>.passage.txt. Answer from those sentences alone, never from what you know:
+as .pnp/raredx/<unit>.passage.txt. Answer from those sentences alone, never from what you know.
+The answer's shape (invented values, not a real paper or finding):
        {"relation": "decreases", "evidence": "human_patients",
         "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants in GENE1"}],
         "population": "germline carriers"}
@@ -261,7 +262,8 @@ as .pnp/raredx/<unit>.passage.txt. Answer from those sentences alone, never from
   population  optional: who or what was studied, at most 120 characters.
 When the sentences do not say it, the answer is {"relation": "not_stated"}, with no evidence and
 no quotes. It is a full answer, and paid the same as any other.
-A worked example. The pair: GENE1 (UNIPROT:P10721) and disease X (MONDO:0010526), step cause.
+Example (invented, not a real paper or finding). The pair: GENE1 (UNIPROT:EXAMPLE) and disease X
+(MONDO:EXAMPLE), step cause.
        [ab12:s1] Loss-of-function variants in GENE1 cause disease X in most patients.
        [ab12:s2] Patients carried truncating alleles and showed reduced enzyme activity.
 The sentences say the disease comes from the gene losing its function, in patients: relation
