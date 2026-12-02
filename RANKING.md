@@ -161,11 +161,22 @@ still have case reports, and studies outside those sources are not seen.
   against counting joint mentions alone. Results are reported as the median rank and the share of those pairs in the top
   tenth. Below 100 such pairs, the test decides nothing.
 - That test has not been run to a result. Until it has, the surprise weight stays at 1.
-- A forward test is planned beside it, because a past cutoff can only judge evidence that existed before it. The
-  intended protocol: the full ordered list, with the pairs kept out and their reasons, is frozen as a dated snapshot
-  identified by a cryptographic hash of its contents; each month it is scored against the registry studies posted
-  after that date, matched by the rule of section 5: how many of those pairs fall in the top tenth of the order,
-  against 1,000 shuffled orders of the same list (the mean and the 95 percent band). The opening monthly result is
-  planned for 2 January 2027. Below 100 such registrations it decides nothing, and it is reported as counts and bands
-  only.
+- A forward test runs beside it, because a past cutoff can only judge evidence that existed before it. The full
+  ordered list, with the pairs kept out and their reasons, was frozen on 2 December 2026 as a snapshot in our artifact
+  store, and read back equal. Each month it is to be scored against the registry studies posted after that date,
+  matched by the rule of section 5: how many of those pairs fall in the top tenth of the order of pairs not kept out.
+- Two comparison orders of the same pairs were frozen beside it, so that neither can be tuned later. The count order:
+  how often the drug and the disease are named together in the whole literature, most often at the top (pairs without
+  a whole-literature count come after, by our own paper count). The strength order: the score of section 3 with the
+  surprise weight set to 0, that is mechanism strength, rarity and unmet need alone. The count order is the natural
+  competitor: trials tend to follow publications, and the surprise term deliberately bets against that.
+- The decision rule, fixed on 2 December 2026: the method claims value only if, at a monthly result with at least 100
+  such registrations among these pairs, its top tenth holds more of them than the top tenth of the count order, by an
+  exact one-sided sign test on the pairs that only one of the two top tenths holds, at the 5 percent level. The counts
+  for the strength order and for 1,000 shuffled orders (the mean and the 95 percent band) are reported beside it, as
+  description only. The opening monthly result is due on 2 January 2027; below 100 registrations it is reported as
+  counts only.
+- The two frozen files are identified by their cryptographic hashes, so that anyone given them later can check they did not
+  change: the snapshot 16217d4577542fc6af769fdd8fb0772e30496387bb3531dc05593da0ebdb5463, and the comparison orders
+  c365c2b1da706cc71c59f2116becab7ab0e5c24c2868d653557d79fb1b455e16.
 - A score is an order of work, not a finding. It says which readings to do next.
