@@ -732,7 +732,7 @@ elif op == "pmcid":
     print(d["gap"]["paper"]["pmcid"])
 # paper <unit> <fetched file> <source> <first|last>: the fetched XML is CHECKED BEFORE anything is kept: it must parse, hold
 # exactly one article (NCBI efetch wraps it in <pmc-articleset>; Europe PMC sends it bare), and that article's own
-# article-id (pmc or pmcid) must be the unit's PMCID; only then are paper.xml and paper.txt written. A copy that fails from
+# ids (front/article-meta/article-id, pmc or pmcid, never a sub-article's) must name the unit's PMCID and no other; only then are paper.xml and paper.txt written. A copy that fails from
 # the first source is a note and exit 3 (the shell asks the second source); from the last it is a refusal.
 elif op == "paper":
     import xml.etree.ElementTree as ET
@@ -749,8 +749,10 @@ elif op == "paper":
         root = arts[0]
     if tag(root) != "article": bad("no article")
     pid = lambda v: "PMC" + v if re.fullmatch(r"[0-9]{1,9}", v) else v
-    ids = {pid((e.text or "").strip()) for e in root.iter() if tag(e) == "article-id" and e.get("pub-id-type") in ("pmc", "pmcid")}
-    if pmc not in ids: bad("the article it holds is not %s" % pmc)
+    # the OUTER article's own ids only (front/article-meta/article-id; never a sub-article's), and they name one PMCID
+    meta = [m for f in root if tag(f) == "front" for m in f if tag(m) == "article-meta"]
+    ids = {pid((e.text or "").strip()) for m in meta[:1] for e in m if tag(e) == "article-id" and e.get("pub-id-type") in ("pmc", "pmcid")}
+    if len(meta) != 1 or ids != {pmc}: bad("the article it holds is not %s alone" % pmc)
     def text(e): return collapse("".join(x for x in re.sub(r"\s+", " ", "".join(e.itertext())) if unicodedata.category(x) not in BAD))
     out, titles = [], []
     def walk(e):
