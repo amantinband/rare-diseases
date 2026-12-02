@@ -464,7 +464,7 @@ def strict(raw, lim=ANSWER_BYTES):
 HOW = {
   "link": ["the id of the thing the MENTION names, in the ontology its kind uses: one JSON object",
            '{"id": "<PREFIX>:<id>"}   PREFIX for a disease MONDO or ORPHA; a drug CHEMBL, UNII or RXCUI; a gene or protein UNIPROT',
-           "                          (only the ontologies the desk checks today; a pathway or phenotype takes no answer yet)",
+           "For a phenotype, use HP followed by a colon and seven digits. For a pathway, hand the unit back with reason other.",
            "Name only what the mention itself names, read in its passage. Not sure which id? release it: other"],
   "extract": ["every claim the PASSAGE ITSELF makes, each with the exact words that support it (at most 12; none: {\"claims\": []})",
               '{"claims": [{"subject": "<id>", "relation": "inhibits|activates|binds|modulates|treats|associated_with|causes",',

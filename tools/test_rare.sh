@@ -165,6 +165,7 @@ grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@3$' "$t/desk
 fresh; unit_link "$S1" | routes
 run next; [ "$rc" = 0 ] || fail "next"
 grep -q "^UNIT       $U1" "$t/out" && grep -qF "$FIXED" "$t/out" && grep -qF 'MENTION    bytes 14..27 of the passage:' "$t/out" && grep -qxF 'Fabry disease' "$t/out" && grep -q 'EXPECT     disease' "$t/out" || fail "next does not show the unit"
+grep -qF "For a phenotype, use HP followed by a colon and seven digits" "$t/out" && grep -qF "For a pathway, hand the unit back with reason other" "$t/out" || fail "LINK help omits the phenotype or pathway rule"
 grep -q "tools/rare.sh answer $U1 <file>" "$t/out" && ! grep -q 'pnp.sh' "$t/out" || fail "next does not name rare.sh"
 grep -q "^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@3$" "$t/desk/log" || fail "next asked the desk wrongly: $(cat "$t/desk/log")"
 cmp -s "$t/repo/.pnp/raredx/$U1.passage.txt" <(printf '%s' "$P1") || fail "the passage file is not the exact passage bytes"
