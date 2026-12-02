@@ -131,9 +131,12 @@ A pair the tables cannot decide (approval, rarity, listed use) is not dropped; i
 An ordered list shows one drug per mechanism (per target and disease), then the best score. Every listed pair carries
 one mark, taken in the order of the list below, read from two sources kept apart: studies in the United States trial registry that
 list both the drug and the disease, with their registry identifiers (a registered trial), and ChEMBL indication records
-at a clinical phase (a listed phase, whose registration is not checked).
+at a clinical phase (a listed phase, whose registration is not checked). A registry study is matched to a pair only
+exactly: the disease through an equivalent medical subject heading, or the exact MONDO label or synonym of the disease or a
+descendant term; the drug by its ChEMBL name in the study's intervention search. The study identifiers are shown with
+the mark.
 
-- **in a registered trial**: a registry study lists this drug and this disease.
+- **in a registered trial**: a registry study lists this drug and this disease; its identifiers are shown.
 - **clinical phase listed**: a ChEMBL record lists this drug for this disease at a clinical phase; no registry
   identifier was checked.
 - **published**: five or more papers in the whole literature name the drug and the disease together.
