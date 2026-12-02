@@ -104,35 +104,47 @@ that target.
 
 A kept out pair stays in our records with its reason. It is never shown as a scored pair and it asks no question.
 
-1. **Known use.** The drug already has a ChEMBL indication at phase 3 or above, or a label, for the disease, an
-   ancestor term that is itself rare, or any descendant term.
+1. **Listed use.** The drug has a ChEMBL indication record at phase 3 or above, or a drug label, for the disease, an
+   ancestor term that is itself rare, or any descendant term. This is an exclusion criterion: such a record does not by
+   itself show that the drug treats the disease.
 2. **Already studied in our records.** Readers agreed that a paper reports the drug used in that disease.
-3. **A known treatment on the same mechanism.** Another drug acting on the same target, through the same chain, is
-   a known treatment for the disease. The pair is marked as having a known treatment, and that drug is named.
+3. **A listed use on the same mechanism.** Another drug acting on the same target, through the same chain, has a listed
+   use for the disease (item 1, or an approval stated on a drug label that we record by hand with its source line).
+   That drug is named beside the pair.
 4. **Incompatible mechanism.** The drug's ChEMBL action type is read against the gene's role in the disease:
    - every action of the drug is a releasing agent or a substrate of a gene product the disease loses: the drug
      needs the very protein that is missing;
    - every action of the drug is a neutral antagonist of a gene product the disease gains: a receptor that signals
-     without its natural signal molecule is not stopped by blocking that molecule. Inhibitors, inverse agonists and negative modulators
-     are not kept out by this rule.
+     without its natural signal molecule is not stopped by blocking that molecule. Inhibitors, inverse agonists and
+     negative modulators are not kept out by this rule;
+   - the drug inhibits a single member of a kinase family and spares the other members, in a disease whose change in
+     that kinase is inherited: in the growth signalling chain such inhibitors can switch the signal on rather than off
+     when the change is not the V600 kind. A drug that also inhibits the other family members is not kept out by this
+     rule.
 5. **Not approved, or not rare.** The drug has no approval for anything (ChEMBL maximum phase 4), or the disease is not
    rare by the tables.
 
-A pair the tables cannot decide (approval, rarity, known use) is not dropped; it waits, and it is counted.
+A pair the tables cannot decide (approval, rarity, listed use) is not dropped; it waits, and it is counted.
 
 ## 5. The mark on every listed pair
 
-An ordered list shows one drug per mechanism (per target and disease): the drug furthest along in registered trials
-for that disease, then the best score. Every listed pair carries one of three marks, read from ChEMBL indications at
-any phase and from studies in the United States trial registry that list both:
+An ordered list shows one drug per mechanism (per target and disease), then the best score. Every listed pair carries
+one mark, taken in the order of the list below, read from two sources kept apart: studies in the United States trial registry that
+list both the drug and the disease, with their registry identifiers (a registered trial), and ChEMBL indication records
+at a clinical phase (a listed phase, whose registration is not checked).
 
-- **in trial**: this drug has a registered trial for this disease.
-- **sibling in trial**: another drug acting on the same target has a registered trial for this disease.
-- **no registered trial found in these tables**: neither this drug nor any other drug acting on this target has a
-  registered trial for this disease in the two tables named above.
+- **in a registered trial**: a registry study lists this drug and this disease.
+- **clinical phase listed**: a ChEMBL record lists this drug for this disease at a clinical phase; no registry
+  identifier was checked.
+- **published**: five or more papers in the whole literature name the drug and the disease together.
+- **sibling in a registered trial**, or **sibling at a listed phase**: another drug acting on the same target has a
+  registry study, or a ChEMBL clinical phase record, for this disease.
+- **shares a mechanism with a listed use**: the drug acts on a target that a drug with a listed use for this disease
+  also acts on.
+- **no registered trial or listed phase found in these tables**: none of the above in the two sources named.
 
-A mark is only as complete as the tables. A published case report does not count as a trial, so a pair with that
-mark can still have published reports, and trials outside those two tables are not seen.
+A mark is only as complete as the sources. A published case report does not count as a trial, so a pair with the last
+mark can still have published reports, and trials outside those two sources are not seen.
 
 ## 6. What is not yet measured, said plainly
 
