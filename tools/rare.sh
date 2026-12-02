@@ -41,9 +41,10 @@ set -euo pipefail
 DESK="https://pequalnp.com/desk"
 # THE TOOL VERSION, sent as &tool=rare.sh@<n> on every desk call (next, answer, beat, release): the desk hands a verify unit
 # to a plain next only from a version that shows and checks one (1 and later), a read unit only from 2 and later, a phenotype
-# LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology). Bumped whenever a new unit kind or answer is learned,
-# or a fetch changes (4: a READ unit's paper falls back to NCBI PMC when Europe PMC fails).
-RARE_TOOL="rare.sh@4"
+# LINK unit only from 3 and later (3 names HP, the pinned phenotype ontology), a treats verify unit only from 4 and later (4 takes
+# its outcome relations, improves and worsens). Bumped whenever a new unit kind or answer is learned, or a fetch changes
+# (5: a READ unit's paper falls back to NCBI PMC when Europe PMC fails).
+RARE_TOOL="rare.sh@5"
 # EUROPE PMC, the one host outside pequalnp.com and github.com: `paper` fetches a READ unit's paper from it, at the address
 # built here from the unit's checked PMCID (never a url taken whole from the desk), https only, with no key and nothing of
 # the person but the request itself.
@@ -180,9 +181,13 @@ IDS = {"CHEMBL": r"CHEMBL[0-9]{1,9}", "DRUGCENTRAL": r"[0-9]{1,6}", "UNII": r"[A
 EXPECT = {"disease": ["MONDO", "ORPHA"], "drug": ["CHEMBL", "UNII", "RXCUI"], "target": ["UNIPROT"], "pathway": [], "phenotype": ["HP"]}
 ANSWER_BYTES, DEPTH = 32768, 8
 # THE VERIFY KIND (units.v2): the desk's own lists and rules, copied (site/desk verifyAnswer, VF_RELATIONS, VF_EVIDENCE).
-VF_RELATIONS = ["increases_activity", "increases_amount", "decreases", "binds_no_direction", "mixed", "no_effect", "not_stated"]
+VF_RELATIONS = ["increases_activity", "increases_amount", "decreases", "binds_no_direction", "mixed", "improves", "worsens", "no_effect", "not_stated"]
+# The treats question (step treats: what measured outcome does the text report for the drug in the disease?) takes improves,
+# worsens, mixed, no_effect or not_stated only (a use, a plan or a hypothesis with no measured outcome is not_stated);
+# improves and worsens answer it alone.
+VF_TREATS = ["improves", "worsens", "mixed", "no_effect", "not_stated"]
 VF_EVIDENCE = ["human_patients", "human_cells", "animal", "computational", "review_restating"]
-VF_STEPS = ["cause", "action", "regulates"]
+VF_STEPS = ["cause", "action", "regulates", "treats"]
 VF_SID = r"[A-Za-z0-9:_.-]{1,40}"
 # THE READ KIND (read.v1, 2 Dec): the desk's own lists and limits, copied (the writer's silos/raredx/pipeline/read_units.mjs
 # is their one home; the desk's PK.read and this script agree with it byte for byte).
@@ -316,6 +321,8 @@ def verify_why(v, b, g):
     r = v.get("relation")
     if r not in VF_RELATIONS: return "relation must be one of " + ", ".join(VF_RELATIONS)
     if (g or {}).get("question", {}).get("step_kind") == "cause" and r == "binds_no_direction": return "relation: binds_no_direction is not an answer for a gene and disease pair"
+    if (g or {}).get("question", {}).get("step_kind") == "treats" and r not in VF_TREATS: return "relation: this question takes " + ", ".join(VF_TREATS)
+    if (g or {}).get("question", {}).get("step_kind") != "treats" and r in ("improves", "worsens"): return "relation: %s answers only the treats question" % r
     qs = v.get("quotes"); qs = [] if qs is None else qs
     if not isinstance(qs, list) or len(qs) > 3: return "quotes must be a list of at most 3 {sid, quote}"
     if "population" in v and (not isinstance(v["population"], str) or len(v["population"]) > 120): return "population must be a string of at most 120 characters"
@@ -555,7 +562,7 @@ def show_verify(g, l, t, b, tok):
     n = len(b.decode("utf-8").split("\n"))
     print("SENTENCES  .pnp/raredx/%s.passage.txt (%d sentences, one a line: [sid] sentence; do not edit it)" % (uid, n))
     framed("sentences", clean(b.decode("utf-8"), 20000), tok)
-    rel = [r for r in VF_RELATIONS if not (step == "cause" and r == "binds_no_direction")]
+    rel = VF_TREATS if step == "treats" else [r for r in VF_RELATIONS if r not in ("improves", "worsens") and not (step == "cause" and r == "binds_no_direction")]
     print("ANSWER    ", HOW["verify"][1]); [print("          ", h) for h in HOW["verify"][2:]]
     print("RELATION   one of: %s%s" % (", ".join(rel), " (binds_no_direction is not an answer for a gene and disease pair)" if step == "cause" else ""))
     print("EVIDENCE   one of: %s (what the quoted sentences rest on)" % ", ".join(VF_EVIDENCE))
