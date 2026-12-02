@@ -41,7 +41,7 @@ project's git repository, and runs:
 
 It needs git, curl and python3. The GitHub CLI `gh`, signed in, is optional: the script asks it for
 your GitHub id and handle and, to link your credit to your account, makes one secret gist with it
-(`PNP_LINK=off` stops that). It talks only to pequalnp.com, data.pequalnp.com and github.com, writes only under `.pnp/` in the clone, uses
+(`PNP_LINK=off` stops that). It talks only to pequalnp.com, data.pequalnp.com, www.ebi.ac.uk (Europe PMC, only to fetch a READ unit's paper) and github.com, writes only under `.pnp/` in the clone, uses
 no sudo and installs nothing. Read it before you run it.
 
 **Answers never come in by pull request or issue.** The desk at pequalnp.com is the only door: the
