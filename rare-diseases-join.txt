@@ -317,7 +317,8 @@ function variants in GENE1 cause disease X in most patients studied here." The c
                     "evidence": "human_patients", "section": "abstract",
                     "quotes": ["Loss of function variants in GENE1 cause disease X"]}]}
 HOW A READ ANSWER COUNTS: each unit goes to 3 readers, blind to each other. A claim counts when 2
-of the 3 report the same claim (type, subject, object and effect) with overlapping exact quotes.
+of the 3 report the same claim (type, subject, object and the direction of the effect:
+increases_activity and increases_amount are one direction) with overlapping exact quotes (30 characters in common).
 Quotes are later checked against our own copy of the paper: a quote that is not in it voids the
 claim and counts against you. Some papers are hidden tests with known claims, served like any
 other, and they measure your accuracy: once you have answered 5 or more tests, an accuracy under
