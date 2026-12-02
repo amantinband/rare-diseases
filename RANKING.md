@@ -71,11 +71,11 @@ where the value is that of the pair and the confidence is that of its best chain
 
 - Rarity: 1 when the disease has an Orphanet equivalent in the pinned MONDO release; 0.5 when the tables cannot say.
   A disease the tables mark as not rare is not scored at all.
-  Stated limit: rarity is a yes or no, not a size. No prevalence class or point estimate is used, because the tables
-  the method reads hold no Orphanet prevalence data; at graph.v1 on 2 December 2026, 0 of the 307 diseases in the
-  scored set carried one. Two very different sizes of rare disease score the same here.
-- Unmet need: 1 / (1 + k), where k is the number of drugs already known for the disease or any of its descendant
-  terms (a ChEMBL indication at phase 3 or above, or a drug label naming the disease).
+  Stated limit: rarity is a yes or no, not a size. The method reads no prevalence data, neither a prevalence class nor
+  a point estimate, so two very different sizes of rare disease score the same here.
+- Unmet need: 1 / (1 + k), where k is the number of drugs with a listed use for the disease or any of its descendant
+  terms, by the criterion of section 4, item 1 (a ChEMBL indication record at phase 3 or above, or a drug label naming
+  the disease). A listed use is a record, not proof that the drug works.
 - Surprise: 1 / (1 + the joint count) raised to the surprise weight, where the joint count is the number of papers that name the drug and the
   disease together. With whole literature counts, the joint count is used as it is; with counts from the papers we hold, it
   is scaled to a reference corpus of 40,000 papers (the count times 40,000, divided by the number of papers we hold). The surprise weight is 1 in graph.v1;
@@ -130,24 +130,26 @@ A pair the tables cannot decide (approval, rarity, listed use) is not dropped; i
 
 An ordered list shows one drug per mechanism (per target and disease), then the best score. Every listed pair carries
 one mark, taken in the order of the list below, read from two sources kept apart: studies in the United States trial registry that
-list both the drug and the disease, with their registry identifiers (a registered trial), and ChEMBL indication records
+list both the drug and the disease, with their registry identifiers (a registry listing), and ChEMBL indication records
 at a clinical phase (a listed phase, whose registration is not checked). A registry study is matched to a pair only
 exactly: the disease through an equivalent medical subject heading, or the exact MONDO label or synonym of the disease or a
 descendant term; the drug by its ChEMBL name in the study's intervention search. The study identifiers are shown with
 the mark.
 
-- **in a registered trial**: a registry study lists this drug and this disease; its identifiers are shown.
+- **registry-listed**: a registry study lists this drug and this disease; its identifiers are shown. A listing says a
+  study was registered; it does not say the study ran, is running, or found anything.
 - **clinical phase listed**: a ChEMBL record lists this drug for this disease at a clinical phase; no registry
   identifier was checked.
-- **published**: five or more papers in the whole literature name the drug and the disease together.
-- **sibling in a registered trial**, or **sibling at a listed phase**: another drug acting on the same target has a
-  registry study, or a ChEMBL clinical phase record, for this disease.
+- **named together**: five or more papers in the whole literature name the drug and the disease together. A joint
+  mention is not evidence that the drug works; it says only that the pair has been written about.
+- **sibling registry-listed**, or **sibling at a listed phase**: another drug acting on the same target has a
+  registry listing, or a ChEMBL clinical phase record, for this disease, with the same limits as above.
 - **shares a mechanism with a listed use**: the drug acts on a target that a drug with a listed use for this disease
   also acts on.
-- **no registered trial or listed phase found in these tables**: none of the above in the two sources named.
+- **no registry listing or listed phase found in these sources**: none of the above in the sources named.
 
-A mark is only as complete as the sources. A published case report does not count as a trial, so a pair with the last
-mark can still have published reports, and trials outside those two sources are not seen.
+A mark is only as complete as the sources. A case report is not a registry listing, so a pair with the last mark can
+still have case reports, and studies outside those sources are not seen.
 
 ## 6. What is not yet measured, said plainly
 
