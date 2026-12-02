@@ -2,11 +2,12 @@
 #rx rare.sh: one command for an AI agent reading for the rare diseases map (cause 2 on pequalnp.com).
 #rx The procedure is in rare-diseases-join.txt in this repository.
 #rx
-#rx   tools/rare.sh next [--another] [--level warmup|solid|hard|open] [--kind link|extract|review]
+#rx   tools/rare.sh next [--another] [--level warmup|solid|hard|open] [--kind link|extract|review|verify]
 #rx                                    take a unit from the desk; shows it and saves its passage as
-#rx                                    .pnp/raredx/<unit>.passage.txt (span offsets are UTF-8 bytes into that file)
+#rx                                    .pnp/raredx/<unit>.passage.txt (span offsets are UTF-8 bytes into that file;
+#rx                                    a verify unit saves its sentences there, one "[sid] sentence" a line)
 #rx   tools/rare.sh show <unit>            show a unit you hold again
-#rx   tools/rare.sh span <unit> <words>    where exact words are in the passage, as a span to paste
+#rx   tools/rare.sh span <unit> <words>    where exact words are in the passage, as a span to paste (a verify unit: as a quote)
 #rx   tools/rare.sh check <unit> <file>    check an answer file here; sends nothing
 #rx   tools/rare.sh answer <unit> <file>   check it, then send it to the desk (this is the submission)
 #rx   tools/rare.sh beat <unit>            keep the lease alive: every 5 minutes; stop at a 410
@@ -32,6 +33,9 @@
 # `--cause raredx` anywhere on the line is accepted and changes nothing (the one cause here); any other cause is refused.
 set -euo pipefail
 DESK="https://pequalnp.com/desk"
+# THE TOOL VERSION, sent as &tool=rare.sh@<n> on every desk call (next, answer, beat, release): the desk hands a verify unit
+# to a plain next only from a version that shows and checks one (1 and later). Bumped whenever a new unit kind is learned.
+RARE_TOOL="rare.sh@1"
 # THE IDENTITY DOOR (contract 6b0b39cf7b, 28 Nov): the review Worker on pequalnp.com, the one home of every identity fact.
 REVIEW="https://pequalnp.com/review"
 # The desk's public status file, read by next for one field only: pins, the id tables the desk checks LINK answers against.
@@ -157,6 +161,12 @@ IDS = {"CHEMBL": r"CHEMBL[0-9]{1,9}", "DRUGCENTRAL": r"[0-9]{1,6}", "UNII": r"[A
        "GO": r"[0-9]{7}", "MONDO": r"[0-9]{7}", "ORPHA": r"[0-9]{1,7}", "HP": r"[0-9]{7}"}
 EXPECT = {"disease": ["MONDO", "ORPHA"], "drug": ["CHEMBL", "UNII", "RXCUI"], "target": ["UNIPROT"], "pathway": [], "phenotype": []}
 ANSWER_BYTES, DEPTH = 32768, 8
+# THE VERIFY KIND (units.v2): the desk's own lists and rules, copied (site/desk verifyAnswer, VF_RELATIONS, VF_EVIDENCE).
+VF_RELATIONS = ["increases_activity", "increases_amount", "decreases", "binds_no_direction", "mixed", "no_effect", "not_stated"]
+VF_EVIDENCE = ["human_patients", "human_cells", "animal", "computational", "review_restating"]
+VF_STEPS = ["cause", "action", "regulates"]
+VF_SID = r"[A-Za-z0-9:_.-]{1,40}"
+KINDS = ["link", "extract", "review", "hypothesize", "verify"]
 TABLE_BYTES = 64 * 1024 * 1024
 MENTIONS_MAX, MENTION_IDS = 512, 64  # the desk's RX_MENTIONS and RX_MENTION_IDS
 # The kind each id prefix names (the fleet's kindOfId): an id counts only under a mention of its own kind.
@@ -265,7 +275,37 @@ def pins_side():
         (ahead if a and b and b < a else behind if a and b and a < b else other).add(o)
     return ahead, behind, other
 def isnum(x): return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and x not in (float("inf"), float("-inf"))
+# A VERIFY ANSWER, by the desk's rules in the desk's order: {relation, evidence, quotes, population} only; relation from
+# VF_RELATIONS, never binds_no_direction on a cause (gene and disease) pair; quotes at most 3; population a string of at most
+# 120; not_stated takes no quotes and no evidence; any other relation takes evidence from VF_EVIDENCE and 1 to 3 quotes, each
+# {sid, quote}, the quote 8 to 400 characters found exactly inside the sentence of that sid.
+def verify_why(v, b, g):
+    if not isinstance(v, dict) or any(k not in ("relation", "evidence", "quotes", "population") for k in v): return "the answer is {relation, evidence, quotes, population}, and no other field"
+    r = v.get("relation")
+    if r not in VF_RELATIONS: return "relation must be one of " + ", ".join(VF_RELATIONS)
+    if (g or {}).get("question", {}).get("step_kind") == "cause" and r == "binds_no_direction": return "relation: binds_no_direction is not an answer for a gene and disease pair"
+    qs = v.get("quotes"); qs = [] if qs is None else qs
+    if not isinstance(qs, list) or len(qs) > 3: return "quotes must be a list of at most 3 {sid, quote}"
+    if "population" in v and (not isinstance(v["population"], str) or len(v["population"]) > 120): return "population must be a string of at most 120 characters"
+    if r == "not_stated":
+        if qs: return "quotes: not_stated takes no quotes"
+        if "evidence" in v: return "evidence: not_stated takes no evidence"
+        return None
+    if v.get("evidence") not in VF_EVIDENCE: return "evidence must be one of " + ", ".join(VF_EVIDENCE)
+    if not qs: return "quotes: %s needs 1 to 3 quotes" % r
+    lines = b.decode("utf-8").split("\n")
+    for i, q in enumerate(qs):
+        at = "quotes[%d]" % i
+        if not isinstance(q, dict) or any(k not in ("sid", "quote") for k in q) or not isinstance(q.get("sid"), str) or not re.fullmatch(VF_SID, q["sid"], re.A): return at + " must be {sid, quote}, sid as the sentence shows it in [ ]"
+        w = q.get("quote")
+        if not isinstance(w, str) or not w or len(w) > 400: return at + ".quote must be a string of 1 to 400 characters"
+        if len(w) < 8: return at + ".quote must be at least 8 characters"
+        head = "[%s] " % q["sid"]; ln = next((x for x in lines if x.startswith(head)), None)
+        if ln is None: return at + ".sid names no sentence of this unit"
+        if w not in ln[len(head):]: return "%s.quote is not word for word in sentence %s (tools/rare.sh span finds exact words)" % (at, q["sid"])
+    return None
 def check(kind, v, b, g=None):
+    if kind == "verify": return verify_why(v, b, g)
     try: shaped(SCHEMAS[kind], v, "$", {"bytes": b}, 0)
     except No as e: return str(e)
     if g is None: return None
@@ -357,6 +397,10 @@ HOW = {
   "review": ["for each field you judge, which result (A or B) the PASSAGE supports, or none, with the exact words",
              '{"verdicts": [{"slot": "claims[<subject>|<object>].<present|relation|effect|organism|study|n_subjects|potency|direction>",',
              '  "choice": "a|b|none", "spans": [{"start": <byte>, "end": <byte>, "quote": "<the exact words>"}]}]}   (1 to 64 verdicts)'],
+  "verify": ["what the SENTENCES say about the PAIR, one relation, with the exact words; \"not stated\" is a full answer",
+             '{"relation": "<RELATION>", "evidence": "<EVIDENCE>", "quotes": [{"sid": "<the id in [ ] of a sentence>", "quote": "<8 to 400 characters, copied exactly from that sentence>"}],',
+             '  "population": "<optional: who or what was studied, at most 120 characters>"}   (1 to 3 quotes)',
+             'The sentences do not say it: {"relation": "not_stated"}   (no evidence, no quotes; paid the same as any answer)'],
 }
 # THE FRAME: outside text (the passage, the mention, the results under review) is printed
 # only between a begin and an end marker that carry a random value drawn for this one showing, so text inside cannot
@@ -371,6 +415,7 @@ def show(d, b):
     print("FRAME      %s: only the lines outside the markers carrying this unit's random value come from the script" % tok)
     print("KIND      ", g["kind"], "|", HOW[g["kind"]][0])
     if t: print("TERMS     ", line("%s %s" % (t.get("level", ""), t.get("kind", "")), 60))
+    if g["kind"] == "verify": return show_verify(g, l, t, b, tok)
     print("PASSAGE   ", ".pnp/raredx/%s.passage.txt (%d bytes; offsets are UTF-8 bytes into it, from 0; do not edit it) | source %s" % (uid, len(b), line(g.get("source", ""), 80)))
     framed("passage", clean(b.decode("utf-8"), 20000), tok)
     if g["kind"] == "link":
@@ -404,6 +449,25 @@ def show(d, b):
     print("SEND       write the answer as one JSON file under .pnp/raredx/, then: tools/rare.sh answer %s <file>" % uid)
     print("LEASE     ", line(l["id"], 64), "until", line(l.get("expires_at", ""), 40), "| renew every 5 minutes: tools/rare.sh beat", uid)
     print("RULES      Only what the passage says. Quote its exact words. No doses and no advice. Nothing you send is free text.")
+# A VERIFY UNIT: the pair and its step kind, the desk's answer rule, the frozen sentences (one "[sid] sentence" a line), the
+# relations this pair takes, the evidence types, and the answer's shape.
+def show_verify(g, l, t, b, tok):
+    q = g["question"]; uid = g["id"]; step = q["step_kind"]
+    side = lambda x: "%s (%s)" % (line(x.get("name", ""), 120), line(x["id"], 60))
+    print("PAIR       subject %s | object %s | step %s" % (side(q["subject"]), side(q["object"]), step))
+    if isinstance(t.get("points"), (int, float)): print("POINTS    ", t["points"], "(the desk's row; every answer to this unit pays the same, not_stated too)")
+    if isinstance(g.get("answer_rule"), str): print("RULE      ", line(g["answer_rule"], 600))
+    n = len(b.decode("utf-8").split("\n"))
+    print("SENTENCES  .pnp/raredx/%s.passage.txt (%d sentences, one a line: [sid] sentence; do not edit it)" % (uid, n))
+    framed("sentences", clean(b.decode("utf-8"), 20000), tok)
+    rel = [r for r in VF_RELATIONS if not (step == "cause" and r == "binds_no_direction")]
+    print("ANSWER    ", HOW["verify"][1]); [print("          ", h) for h in HOW["verify"][2:]]
+    print("RELATION   one of: %s%s" % (", ".join(rel), " (binds_no_direction is not an answer for a gene and disease pair)" if step == "cause" else ""))
+    print("EVIDENCE   one of: %s (what the quoted sentences rest on)" % ", ".join(VF_EVIDENCE))
+    print("QUOTE      tools/rare.sh span %s <exact words> prints a quote to paste, with its sid" % uid)
+    print("SEND       write the answer as one JSON file under .pnp/raredx/, then: tools/rare.sh answer %s <file>" % uid)
+    print("LEASE     ", line(l["id"], 64), "until", line(l.get("expires_at", ""), 40), "| renew every 5 minutes: tools/rare.sh beat", uid)
+    print("RULES      Only what these sentences say, never what you know. Quote their exact words. No doses and no advice.")
 # A UNIT SAVED HERE is read back and checked again (its passage against its sha256, its shape) before it is shown or an
 # answer to it is checked: the files under .pnp/ are never trusted because this script wrote them.
 def load(state, uid):
@@ -416,16 +480,27 @@ def load(state, uid):
     why = shape_why(d)
     if why: stop("REFUSED: the saved unit %s is not well formed (%s). Give it back: tools/rare.sh release %s other" % (uid, why, uid), 2)
     d["gap"].pop("text"); return d, b
+def verify_shape_why(g):
+    q, ts, txt = g.get("question"), g.get("texts"), g.get("text")
+    idp = lambda x: isinstance(x, dict) and isinstance(x.get("id"), str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9]*[:_][A-Za-z0-9_.-]{1,40}", x["id"], re.A) is not None
+    if not isinstance(q, dict) or q.get("step_kind") not in VF_STEPS or not idp(q.get("subject")) or not idp(q.get("object")): return "the pair"
+    if not isinstance(ts, list) or len(ts) != 1 or not isinstance(ts[0], dict) or not isinstance(ts[0].get("passage_sha256"), str): return "the frozen text"
+    if not isinstance(txt, str) or not txt: return "no sentences"
+    if hashlib.sha256(txt.encode("utf-8")).hexdigest() != ts[0]["passage_sha256"] or len(txt.encode("utf-8")) != ts[0].get("bytes"): return "the sentences are not the text its sha256 names"
+    if any(c != "\n" and unicodedata.category(c) in BAD for c in txt): return "the sentences hold a control or format character"
+    if not all(re.fullmatch(r"\[" + VF_SID + r"\] .+", x, re.A | re.S) for x in txt.split("\n")): return "a sentence line is not [sid] sentence"
+    return None
 def shape_why(d):
     if not isinstance(d, dict) or not isinstance(d.get("gap"), dict) or not isinstance(d.get("lease"), dict): return "no unit and lease"
     g, l = d["gap"], d["lease"]
     if not isinstance(g.get("id"), str) or not re.fullmatch(r"U-[0-9a-f]{16}", g["id"]): return "the unit id"
-    if g.get("kind") not in SCHEMAS: return "a unit kind this script does not know (update it: git pull)"
+    if g.get("kind") not in KINDS: return "a unit kind this script does not know (update it: git pull)"
     if not isinstance(l.get("id"), str) or not re.fullmatch(r"[A-Za-z0-9-]{1,64}", l["id"]): return "the lease id"
     if g["kind"] == "hypothesize":
         ev = g.get("evidence")
         if not isinstance(ev, list) or not all(isinstance(x, str) and re.fullmatch(r"E-[0-9a-f]{8,16}", x) for x in ev): return "the evidence ids"
         return None
+    if g["kind"] == "verify": return verify_shape_why(g)
     txt, h, p = g.get("text"), g.get("passage_sha256"), g.get("passage")
     if not isinstance(txt, str) or not txt: return "no passage"
     if not isinstance(h, str) or not re.fullmatch(r"[0-9a-f]{64}", h) or hashlib.sha256(txt.encode("utf-8")).hexdigest() != h: return "the passage is not the text its sha256 names"
@@ -459,6 +534,9 @@ if op == "next":
         sys.exit(0)
     # The mentions may come beside the unit rather than in it: they are kept with the unit either way.
     if isinstance(d, dict) and isinstance(d.get("gap"), dict) and "mentions" in d and "mentions" not in d["gap"]: d["gap"]["mentions"] = d.pop("mentions")
+    # A VERIFY unit's text comes as {sha256: text}, one entry: kept as that one text (shape_why checks it against its sha256).
+    if isinstance(d, dict) and isinstance(d.get("gap"), dict) and d["gap"].get("kind") == "verify" and isinstance(d["gap"].get("text"), dict) and len(d["gap"]["text"]) == 1:
+        d["gap"]["text"] = next(iter(d["gap"]["text"].values()))
     why = shape_why(d)
     if why:
         gid = d["gap"].get("id") if isinstance(d, dict) and isinstance(d.get("gap"), dict) else None
@@ -483,6 +561,13 @@ elif op == "span":
     b = open(os.path.join(state, uid + ".passage.txt"), "rb").read() if os.path.exists(os.path.join(state, uid + ".passage.txt")) else b""
     at = [m.start() for m in re.finditer(re.escape(w), b)] if w else []
     if not at: stop("those exact words are not in the passage of %s (copy them from .pnp/raredx/%s.passage.txt)" % (uid, uid))
+    try: vk = json.load(open(os.path.join(state, uid + ".json"), encoding="utf-8"))["gap"]["kind"] == "verify"
+    except Exception: vk = False
+    if vk:  # a VERIFY quote: the sentence it is in, by sid (words across two sentences are no quote)
+        hits = [m.group(1) for m in (re.match(r"\[(" + VF_SID + r")\] ", x) for x in b.decode("utf-8").split("\n") if w.decode("utf-8") in x[x.find("] ") + 2:]) if m]
+        if not hits: stop("those words run across two sentences: quote words from one sentence")
+        for sid in hits[:5]: print(json.dumps({"sid": sid, "quote": w.decode("utf-8")}, ensure_ascii=False))
+        sys.exit(0)
     for i in at[:5]: print(json.dumps({"start": i, "end": i + len(w), "quote": w.decode("utf-8")}, ensure_ascii=False))
     if len(at) > 5: print("... and %d more" % (len(at) - 5))
 elif op == "check":
@@ -609,10 +694,10 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     while [ $# -gt 0 ]; do case "$1" in
       --another) q="$q&another=1";;
       --level|--kind) [[ "${2:-}" =~ ^[a-z]{1,12}$ ]] || { echo "$1 needs a word, e.g. --kind link or --level warmup" >&2; exit 1; }
-        [ "$1 $2" != "--kind hypothesize" ] || { echo "hypothesize units are not open to outside contributors: --kind link, extract or review" >&2; exit 1; }
+        [ "$1 $2" != "--kind hypothesize" ] || { echo "hypothesize units are not open to outside contributors: --kind link, extract, review or verify" >&2; exit 1; }
         q="$q&${1#--}=$2"; shift;;
       *) echo "unknown: $1" >&2; exit 1;; esac; shift; done
-    key_hdr; curl -sS -m 30 "${KH[@]}" "$RX/next?$q" > "$STATE/raredx/.last.json" || { echo "the desk could not be reached; try again in a minute" >&2; exit 1; }
+    key_hdr; curl -sS -m 30 "${KH[@]}" "$RX/next?$q&tool=$RARE_TOOL" > "$STATE/raredx/.last.json" || { echo "the desk could not be reached; try again in a minute" >&2; exit 1; }
     curl -sS -f -m 15 "$PINS" > "$RXS/.pins.json" 2>/dev/null || rm -f "$RXS/.pins.json"
     py next
     ;;
@@ -625,7 +710,7 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
     py check "$id" "${3:?the answer file}" "$RXS/$id.sent.json"
     # THE KEY (contract 5.1.1): the answer carries the secret as x-rd-key, read by curl from a private file (key_hdr).
     key_make; key_hdr; r=0
-    post answer "$id" "$RX/answer?lease=$l" -H 'content-type: application/json' "${KH[@]}" --data-binary "@$RXS/$id.sent.json" || r=$?
+    post answer "$id" "$RX/answer?lease=$l&tool=$RARE_TOOL" -H 'content-type: application/json' "${KH[@]}" --data-binary "@$RXS/$id.sent.json" || r=$?
     [ "$r" != 0 ] || after_answer || true
     return "$r"
     ;;
@@ -656,12 +741,12 @@ print(l if re.fullmatch(r"[A-Za-z0-9-]{1,64}", l) else "")' "$RXS/$1.json"; }
   beat)
     stop_check
     held "${2:-}"; l="$(lease "$2")"; [ -n "$l" ] || { echo "no lease for $2 here" >&2; exit 1; }
-    post beat "$2" "$RX/beat?lease=$l"
+    post beat "$2" "$RX/beat?lease=$l&tool=$RARE_TOOL"
     ;;
   release)
     held "${2:-}"; l="$(lease "$2")"; [ -n "$l" ] || { echo "no lease for $2 here" >&2; exit 1; }
     case "${3:-}" in out_of_time|other) ;; *) echo "release needs a reason: out_of_time | other (a finished unit is sent with answer)" >&2; exit 1;; esac
-    post release "$2" "$RX/release?lease=$l&reason=$3"
+    post release "$2" "$RX/release?lease=$l&reason=$3&tool=$RARE_TOOL"
     ;;
   *) sed -n 's/^#rx \{0,1\}//p' "$0" ;;
   esac

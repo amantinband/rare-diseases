@@ -156,13 +156,13 @@ for c in pnp nope; do run --cause "$c" next; [ "$rc" = 1 ] && grep -q 'unknown c
 [ ! -s "$t/desk/log" ] || fail "the desk was called for a refused cause"
 run submit L-t-1; [ "$rc" = 0 ] && [ ! -s "$t/desk/log" ] && grep -q '^rare.sh: one command' "$t/out" || fail "a P = NP verb did something"
 run --cause raredx next; [ "$rc" = 0 ] || fail "next with --cause raredx"
-grep -q '^GET /raredx/next?handle=tester&model=unknown$' "$t/desk/log" || fail "next --cause raredx asked the desk wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@1$' "$t/desk/log" || fail "next --cause raredx asked the desk wrongly: $(cat "$t/desk/log")"
 
 fresh; unit_link "$S1" | routes
 run next; [ "$rc" = 0 ] || fail "next"
 grep -q "^UNIT       $U1" "$t/out" && grep -qF "$FIXED" "$t/out" && grep -qF 'MENTION    bytes 14..27 of the passage:' "$t/out" && grep -qxF 'Fabry disease' "$t/out" && grep -q 'EXPECT     disease' "$t/out" || fail "next does not show the unit"
 grep -q "tools/rare.sh answer $U1 <file>" "$t/out" && ! grep -q 'pnp.sh' "$t/out" || fail "next does not name rare.sh"
-grep -q "^GET /raredx/next?handle=tester&model=unknown$" "$t/desk/log" || fail "next asked the desk wrongly: $(cat "$t/desk/log")"
+grep -q "^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@1$" "$t/desk/log" || fail "next asked the desk wrongly: $(cat "$t/desk/log")"
 cmp -s "$t/repo/.pnp/raredx/$U1.passage.txt" <(printf '%s' "$P1") || fail "the passage file is not the exact passage bytes"
 run span "$U1" "Fabry disease"; [ "$rc" = 0 ] && grep -qF '{"start": 14, "end": 27, "quote": "Fabry disease"}' "$t/out" || fail "span"
 run span "$U1" "Gaucher"; [ "$rc" = 1 ] || fail "span of words not in the passage"
@@ -177,7 +177,7 @@ printf '{"id": "MONDO:0010526", "why": "x"}' > "$t/a.json"; run answer "$U1" "$t
 printf '{"id": NaN}' > "$t/a.json"; run answer "$U1" "$t/a.json"; [ "$rc" = 1 ] && grep -q 'not strict JSON' "$t/err" || fail "NaN was not refused"
 [ ! -s "$t/desk/log" ] || fail "a refused answer reached the desk: $(cat "$t/desk/log")"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; run answer "$U1" "$t/a.json"; [ "$rc" = 0 ] && grep -q '^answered' "$t/out" && grep -q 'Next: tools/rare.sh next' "$t/out" || fail "a good answer"
-grep -q '^POST /raredx/answer?lease=lease-1$' "$t/desk/log" || fail "the answer went to the wrong door: $(cat "$t/desk/log")"
+grep -q '^POST /raredx/answer?lease=lease-1&tool=rare.sh@1$' "$t/desk/log" || fail "the answer went to the wrong door: $(cat "$t/desk/log")"
 cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the body sent is not the answer file byte for byte"
 [ ! -e "$t/repo/.pnp/raredx/$U1.json" ] || fail "the unit is still held here after its answer"
 # THE KEY, SILENT (contract 6b0b39cf7b 5.1.1): the first next made one secret under .pnp/ (0600, 64 hex) and said so in one
@@ -293,7 +293,7 @@ print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, 
  "POST /raredx/beat": {"status": 200, "body": {"lease": {"id": "lease-2", "expires_at": "2026-11-26T12:40:00Z"}, "next_beat_s": 300}},
  "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "out_of_time"}}}))' "$P2" "$S2" "$U2" "$(len "$P2")" "$FIXED" | routes
 run next --kind extract; [ "$rc" = 0 ] && grep -q '^KIND       extract' "$t/out" && ! grep -q 'MENTIONS' "$t/out" || fail "next of an extract unit (no mentions listed: no MENTIONS line)"
-grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=extract$' "$t/desk/log" || fail "next --kind asked wrongly: $(cat "$t/desk/log")"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=extract&tool=rare.sh@1$' "$t/desk/log" || fail "next --kind asked wrongly: $(cat "$t/desk/log")"
 # the field definitions, from schemas/unit.extract.json, one line each, then the rule for optional fields
 python3 -I - "$t/out" <<'PY' || fail "next of an extract unit does not print the field definitions"
 import sys
@@ -314,10 +314,10 @@ claim 22 "Imatinib inhibited KIT" > "$t/a.json"; run check "$U2" "$t/a.json"; [ 
 [ ! -s "$t/desk/log" ] || fail "check reached the desk"
 printf '{"claims": []}' > "$t/a.json"; run check "$U2" "$t/a.json"; [ "$rc" = 0 ] || fail "no claim (an empty list) did not check"
 run beat "$U2"; [ "$rc" = 0 ] && grep -q '^lease until 2026-11-26T12:40:00Z' "$t/out" || fail "beat"
-grep -q '^POST /raredx/beat?lease=lease-2$' "$t/desk/log" || fail "beat went to the wrong door"
+grep -q '^POST /raredx/beat?lease=lease-2&tool=rare.sh@1$' "$t/desk/log" || fail "beat went to the wrong door"
 run release "$U2" submitted; [ "$rc" = 1 ] || fail "release as submitted was not refused locally"
 run release "$U2" out_of_time; [ "$rc" = 0 ] && grep -q "released $U2 (out_of_time)" "$t/out" || fail "release"
-grep -q '^POST /raredx/release?lease=lease-2&reason=out_of_time$' "$t/desk/log" || fail "release went to the wrong door: $(cat "$t/desk/log")"
+grep -q '^POST /raredx/release?lease=lease-2&reason=out_of_time&tool=rare.sh@1$' "$t/desk/log" || fail "release went to the wrong door: $(cat "$t/desk/log")"
 
 # an EXTRACT unit with its passage's MENTIONS (synthetic): shown numbered inside the frame, first id preferred, the
 # words taken from the passage's bytes and capped; a claim may name only listed ids, each mention inside a cited span
@@ -458,6 +458,54 @@ git -C "$up" -c user.name=t -c user.email=t@example.invalid commit -qm stop
 set +e; (cd "$t/repo" && PATH="$t/bin:$PATH" PNP_DESK="$D" GIT_CONFIG_KEY_0="url.file://$up.insteadOf" GIT_CONFIG_VALUE_0="https://github.com/open-goat/rare-diseases.git" /bin/bash tools/rare.sh next) >"$t/out" 2>"$t/err"; rc=$?; set -e
 [ "$rc" = 120 ] && grep -q '^STOPPED by a notice on the rare-diseases repository: Paused for maintenance' "$t/err" && [ ! -s "$t/desk/log" ] || fail "the stop notice did not stop next"
 echo "session: lease, show, span, local checks, answer, beat, release, extract mentions, desk refusal and withdrawal, the frame, saved units rechecked, hypothesize off, the cause, the stop notice"
+# 2b. A VERIFY UNIT (units.v2, R-314), served as the desk serves it: the row and its one frozen text as {sha256: text}, one
+# "[sid] sentence" a line. next shows the pair, the points, the rule and the sentences; span prints a quote with its sid; the
+# desk's answer rules are checked here, with nothing sent; a good answer goes byte for byte, the tool version on the call.
+VT=$'[ab12:s1] Loss-of-function variants in GENE1 cause disease X in most patients.\n[ab12:s2] Patients carried truncating alleles (n\xc3\xa9) and showed reduced enzyme activity.'
+VS="$(sha "$VT")"; UV=U-00000000000000d4
+unit_verify() { # $1 the step kind, $2 the sha the text is keyed by (or "same")
+  python3 -I -c 'import json,sys; t,s,u,f,k,key=sys.argv[1:7]; key=s if key=="same" else key
+print(json.dumps({"GET /raredx/next": {"status": 200, "body": {"gap": {"id": u, "title": "In disease X (MONDO:0010526), what do the disease-causing changes do to GENE1 (UNIPROT:P10721)?", "kind": "verify", "verifier": "verify.v2", "k": 3, "parallel": 3, "weight": 50, "level": 2, "points": 3, "notice": f,
+  "answer_rule": "Pick one relation, the evidence type, and quote the exact words; every answer pays the same.", "question": {"step_kind": k, "subject": {"name": "GENE1", "id": "UNIPROT:P10721"}, "object": {"name": "disease X", "id": "MONDO:0010526"}},
+  "texts": [{"passage_sha256": s, "bytes": len(t.encode())}], "text": {key: t}}, "lease": {"id": "lease-9", "expires_at": "2026-12-02T12:20:00Z", "terms": {"kind": "verify", "level": "solid", "points": 3, "family": "verify"}}, "rule": "x"}},
+ "POST /raredx/answer": {"status": 200, "body": {"released": u, "reason": "submitted"}}, "POST /raredx/release": {"status": 200, "body": {"released": u, "reason": "other"}}}))' "$VT" "$VS" "$UV" "$FIXED" "$1" "$2"; }
+fresh; unit_verify cause same | routes
+run next --kind verify; [ "$rc" = 0 ] || fail "next of a verify unit"
+grep -q '^GET /raredx/next?handle=tester&model=unknown&kind=verify&tool=rare.sh@1$' "$t/desk/log" || fail "next --kind verify asked wrongly: $(cat "$t/desk/log")"
+grep -q "^UNIT       $UV" "$t/out" && grep -q '^KIND       verify' "$t/out" && grep -qF 'PAIR       subject GENE1 (UNIPROT:P10721) | object disease X (MONDO:0010526) | step cause' "$t/out" \
+  && grep -q '^POINTS     3 ' "$t/out" && grep -q '^RULE       Pick one relation' "$t/out" && grep -qxF '[ab12:s1] Loss-of-function variants in GENE1 cause disease X in most patients.' "$t/out" || fail "next does not show the verify unit"
+grep -q '^RELATION   one of: increases_activity, increases_amount, decreases, mixed, no_effect, not_stated (binds_no_direction is not' "$t/out" && grep -q '^EVIDENCE   one of: human_patients, human_cells, animal, computational, review_restating' "$t/out" \
+  && grep -q "tools/rare.sh answer $UV <file>" "$t/out" || fail "the verify answer is not taught"
+cmp -s "$t/repo/.pnp/raredx/$UV.passage.txt" <(printf '%s' "$VT") || fail "the sentences file is not the frozen text's bytes"
+run span "$UV" "truncating alleles"; [ "$rc" = 0 ] && grep -qxF '{"sid": "ab12:s2", "quote": "truncating alleles"}' "$t/out" || fail "span of a verify unit: $(cat "$t/out")"
+: > "$t/desk/log"
+vno() { printf '%s' "$1" > "$t/a.json"; run answer "$UV" "$t/a.json"; [ "$rc" = 1 ] && grep -qF "REFUSED: $2" "$t/err" || fail "not refused ($2): $(cat "$t/err")"; }
+vno '{"relation": "maybe"}' 'relation must be one of increases_activity, increases_amount, decreases, binds_no_direction, mixed, no_effect, not_stated'
+vno '{"relation": "binds_no_direction", "evidence": "human_cells", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' 'relation: binds_no_direction is not an answer for a gene and disease pair'
+vno '{"relation": "not_stated", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' 'quotes: not_stated takes no quotes'
+vno '{"relation": "not_stated", "evidence": "animal"}' 'evidence: not_stated takes no evidence'
+vno '{"relation": "decreases", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' 'evidence must be one of human_patients'
+vno '{"relation": "decreases", "evidence": "human_patients"}' 'quotes: decreases needs 1 to 3 quotes'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [{"sid": "ab12:s1", "quote": "GENE1"}]}' 'quotes[0].quote must be at least 8 characters'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [{"sid": "ab12:s9", "quote": "Loss-of-function variants"}]}' 'quotes[0].sid names no sentence of this unit'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [{"sid": "ab12:s1", "quote": "Gain-of-function variants"}]}' 'quotes[0].quote is not word for word in sentence ab12:s1'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [{"sid": "ab12:s2", "quote": "Loss-of-function variants"}]}' 'quotes[0].quote is not word for word in sentence ab12:s2'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants", "start": 0}]}' 'quotes[0] must be {sid, quote}'
+vno '{"relation": "decreases", "evidence": "human_patients", "quotes": [], "why": "x"}' 'the answer is {relation, evidence, quotes, population}, and no other field'
+vno '{"relation": "decreases", "evidence": "human_patients", "population": 7, "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' 'population must be a string of at most 120 characters'
+q='{"sid": "ab12:s1", "quote": "Loss-of-function variants"}'; vno "{\"relation\": \"decreases\", \"evidence\": \"human_patients\", \"quotes\": [$q, $q, $q, $q]}" 'quotes must be a list of at most 3 {sid, quote}'
+[ ! -s "$t/desk/log" ] || fail "a refused verify answer reached the desk: $(cat "$t/desk/log")"
+printf '{"relation": "not_stated"}' > "$t/a.json"; run check "$UV" "$t/a.json"; [ "$rc" = 0 ] && grep -q 'well formed for a verify unit' "$t/out" && [ ! -s "$t/desk/log" ] || fail "not_stated alone is a full answer"
+printf '%s' '{"relation": "decreases", "evidence": "human_patients", "population": "germline carriers", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants in GENE1"}, {"sid": "ab12:s2", "quote": "truncating alleles (né)"}]}' > "$t/a.json"
+run answer "$UV" "$t/a.json"; [ "$rc" = 0 ] && grep -q '^answered' "$t/out" || fail "a good verify answer: $(cat "$t/err")"
+grep -q '^POST /raredx/answer?lease=lease-9&tool=rare.sh@1$' "$t/desk/log" && cmp -s "$t/desk/body.$(ls "$t/desk" | grep -c '^body\.')" "$t/a.json" || fail "the verify answer was not sent byte for byte to the lease"
+# binds_no_direction is an answer for a drug and target (action) pair; the RELATION line names it there
+fresh; unit_verify action same | routes; run next; [ "$rc" = 0 ] && grep -q '^RELATION   one of: increases_activity, increases_amount, decreases, binds_no_direction, mixed' "$t/out" || fail "an action pair does not list binds_no_direction"
+printf '%s' '{"relation": "binds_no_direction", "evidence": "human_cells", "quotes": [{"sid": "ab12:s1", "quote": "Loss-of-function variants"}]}' > "$t/a.json"; run check "$UV" "$t/a.json"; [ "$rc" = 0 ] || fail "binds_no_direction on an action pair: $(cat "$t/err")"
+# a text that is not the one its sha256 names refuses the unit, nothing written
+fresh; python3 -I -c 'import json,sys; r=json.load(sys.stdin); g=r["GET /raredx/next"]["body"]["gap"]; g["text"]={k: v+"x" for k, v in g["text"].items()}; print(json.dumps(r))' < <(unit_verify cause same) | routes
+run next; [ "$rc" = 2 ] && grep -q 'not well formed (the sentences are not the text its sha256 names)' "$t/err" && [ ! -e "$t/repo/.pnp/raredx/$UV.passage.txt" ] || fail "a verify text that is not its sha256 was taken"
+echo "verify: next shows the pair, points, rule and sentences; span quotes by sid; the desk's answer rules refused locally, nothing sent; not_stated bare; byte for byte with the tool version; binds on an action pair; a forged text refused"
 # 3. IDENTITY (contract 6b0b39cf7b 5.1): the identity door is the stub's /review/identity/*, gh is the fake above.
 NONCE="pequalnp-link-$(printf 'N%.0s' $(seq 43))"; CODE="$(printf 'c%.0s' $(seq 21))_$(printf 'D%.0s' $(seq 21))"; GID=0123456789abcdef0123
 DESC='pequalnp.com contributor proof. Links a contributor key to this GitHub account. Safe to delete once linked.'
@@ -478,11 +526,11 @@ ids() { grep -c ' /review/identity/' "$t/desk/log" || true; }
 mkdir -p "$t/ashim"; for c in curl python3; do r="$(command -v $c)"; printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$t/args.log" "$r" > "$t/ashim/$c"; chmod +x "$t/ashim/$c"; done
 runa() { set +e; (cd "$t/repo" && PATH="$t/ashim:$t/bin:$PATH" PNP_DESK="$D" /bin/bash tools/rare.sh "$@") >"$t/out" 2>"$t/err"; rc=$?; set -e; cat "$t/out" "$t/err" >> "$t/all.out"; }
 fresh; rm -f "$t/gh.log" "$t/gist.in" "$t/gh.token" "$t/args.log" "$t/all.out"; unit_link "$S1" | with_id | routes
-runa next; [ "$rc" = 0 ] && grep -q '^GET /raredx/next?handle=tester&model=unknown$' "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = tester ] || fail "next with gh: the handle is not the gh login, kept in .pnp/handle"
+runa next; [ "$rc" = 0 ] && grep -q '^GET /raredx/next?handle=tester&model=unknown&tool=rare.sh@1$' "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = tester ] || fail "next with gh: the handle is not the gh login, kept in .pnp/handle"
 sec="$(cat "$t/repo/.pnp/key")"; b0="$(nb)"; tag="key $(printf '%s' "$sec" | python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:4].upper())')"
 printf '{"id": "MONDO:0010526"}\n' > "$t/a.json"; runa answer "$U1" "$t/a.json"
 [ "$rc" = 0 ] || fail "the answer that links did not exit 0 (rc $rc)"
-[ "$(grep -E '^(POST|GET) /r(aredx|eview)/' "$t/desk/log" | tail -4 | tr '\n' '|')" = "POST /raredx/answer?lease=lease-1|GET /review/identity/me|POST /review/identity/nonce|POST /review/identity/gist|" ] || fail "the link did not go answer, me, nonce, gist: $(cat "$t/desk/log")"
+[ "$(grep -E '^(POST|GET) /r(aredx|eview)/' "$t/desk/log" | tail -4 | tr '\n' '|')" = "POST /raredx/answer?lease=lease-1&tool=rare.sh@1|GET /review/identity/me|POST /review/identity/nonce|POST /review/identity/gist|" ] || fail "the link did not go answer, me, nonce, gist: $(cat "$t/desk/log")"
 [ "$(cat "$t/desk/body.$((b0 + 2))")" = '{"github_id": "12345", "intent": "link"}' ] || fail "the nonce request is not the gh id with intent link: $(cat "$t/desk/body.$((b0 + 2))")"
 [ "$(cat "$t/desk/body.$((b0 + 3))")" = "{\"gist\": \"$GID\"}" ] || fail "the gist request is not the id gh printed: $(cat "$t/desk/body.$((b0 + 3))")"
 [ "$(cat "$t/gist.in")" = "$NONCE" ] || fail "the gist did not hold exactly the nonce"
@@ -551,7 +599,7 @@ run claim; [ "$rc" = 1 ] && grep -q '^IDENTITY   linking is not open yet' "$t/ou
 # with no gh (not signed in): the handle is the key handle, work goes on, the answer gets the claim offer, no gist
 fresh; touch "$t/gh.off"; rm -f "$t/gist.in"; unit_link "$S1" | with_id | routes; run next; rm -f "$t/gh.off"
 sec="$(cat "$t/repo/.pnp/key")"; kh="k-$(printf 'pequalnp-handle-v1|%s' "$sec" | python3 -I -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:24])')"
-[ "$rc" = 0 ] && grep -q "^GET /raredx/next?handle=$kh&model=unknown\$" "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = "$kh" ] || fail "with no gh the handle is not the key handle: $(cat "$t/desk/log")"
+[ "$rc" = 0 ] && grep -q "^GET /raredx/next?handle=$kh&model=unknown&tool=rare.sh@1\$" "$t/desk/log" && [ "$(cat "$t/repo/.pnp/handle")" = "$kh" ] || fail "with no gh the handle is not the key handle: $(cat "$t/desk/log")"
 touch "$t/gh.off"; ans; rm -f "$t/gh.off"
 [ "$rc" = 0 ] && grep -q '^CLAIM ' "$t/out" && ! grep -q 'identity/nonce' "$t/desk/log" && [ ! -e "$t/gist.in" ] || fail "with no gh the answer did not offer the claim, or tried a gist"
 # one clone, one handle: once kept, gh signing in later does not change it
