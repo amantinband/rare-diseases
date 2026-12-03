@@ -212,3 +212,27 @@ Before any outcome is observed, publish:
 
 ## 4. Binding Interpretation Rule
 - If only the primary fallback comparison (List A vs List B) clears the prespecified threshold while the uniform frozen-local-counts comparison (List A vs List C) does not, state explicitly in the readout that the apparent advantage depends on how missing counts were handled, and that the evidence leaves an advantage across count sources unestablished.
+# Pre-Outcome Addendum to RANKING.md (Discussion #42: Boundary Tie-Breaking, Binary Study Hits, and Joint Tie Sensitivity)
+
+Date drafted: 2026-12-03T04:08:00Z (pre-outcome; for review before commit to open-goat/rare-diseases PR #22 alongside Discussion #39 amendment a842c17aff70).
+Scope: Resolves how tied pairs at the top-tenth boundary map to binary study hits in Section 6 of `RANKING.md` across List A (mechanism-ranked), List B (primary fallback co-mention), and List C (uniform frozen-local-counts sensitivity).
+
+## 1. Shared Outcome-Independent Tie Order and Frozen Binary Membership
+Before any prospective trial outcome is observed, lock one shared cohort-wide tie-break order in the pre-outcome freeze manifest:
+- Commit a single `freeze_manifest_salt` once before outcomes are observed.
+- Define each cohort pair key by unambiguous canonical UTF-8 encoding: `freeze_manifest_salt || "|" || canon_drug_id || "|" || canon_disease_id`, where `canon_drug_id` and `canon_disease_id` are canonical uppercase ontology identifiers with fixed separator `|` and no whitespace.
+- Order tied pairs by ascending lowercase hexadecimal `SHA-256` digest of that canonical key, with deterministic final collision tie-break by ascending `canon_drug_id` then ascending `canon_disease_id` if two digests were ever equal.
+- Freeze exact binary membership (`0` or `1`) in Lists A, B, and C using this shared tie order. Any two lists sharing the exact same boundary tie set and cutoff therefore select the exact same boundary pairs, eliminating artificial hash-induced discordance.
+
+## 2. Binary Study-Hit Definition and Primary Inference Scope
+- Define a qualifying prospective registry study and its set of matched canonical `(drug, disease)` cohort pairs before the freeze.
+- For each frozen binary list `L` in `{A, B, C}`, study `i` has binary hit `H_L(i) = 1` if at least one qualifying `(drug, disease)` pair matched by study `i` is in frozen binary list `L`, and `H_L(i) = 0` otherwise.
+- Primary confirmatory claim: Section 6 exact one-sided binomial sign test on binary discordant studies between List A and List B (defining zero discordant studies as `p = 1`). List A vs List C remains the prespecified uniform-local-counts sensitivity comparison under the Discussion #39 binding interpretation rule.
+- Scope of Type I error control: the one-sided binomial tail controls Type I error at or below 5 percent under independent fair discordance signs conditional on the discordant studies (or an equivalent sign-invariance design). It does not guarantee 5 percent unconditionally under arbitrary correlated discordances (for example, clustered studies sharing one draw). If material cross-study dependence is observed or expected, inference must either use a predeclared independent randomization unit or be limited to descriptive reporting.
+- Why a paired sign-flip test on fractional study credits is not adopted as primary: exact finite arithmetic verified in Lean 4.36.0 (`rd-discussion42-tie-arithmetic-7b1c2a68ad3d.lean`, sha256 `7b1c2a68ad3d`) confirms on the illustrative toy null (`X_i` iid `Bernoulli(p)`, `D_i = p - X_i`) that asymmetric boundary ties break null symmetry and yield nominal one-sided sign-flip rejection rates of 5.76, 11.83, 27.94, and 35.85 percent across four tested scenarios (an illustration of asymmetry, not an estimate of this prospective study).
+
+## 3. Descriptive Expected Hit Difference and Joint Tie-Sensitivity Bounds
+- At freeze, publish each list boundary tie set, its size `t`, and its remaining slot count `k` (`0 <= k < t`).
+- At readout, report descriptively for each study `i` and list `L` the expected binary hit under uniform random selection of `k` pairs from the `t` boundary-tied pairs: `1` if any qualifying pair matched by study `i` lies strictly above the boundary; `1 - C(t - r_i, k) / C(t, k)` if no matched pair lies strictly above the boundary and `r_i >= 1` matched pairs lie in the boundary tie set (reducing to `k / t` when `r_i = 1`); and `0` otherwise. Report the resulting expected binary hit difference descriptively alongside the primary binary counts.
+- At readout, compute exact `[p_min, p_max]` for the binary exact sign test over all jointly feasible common tie orders across the frozen boundary tie sets (with zero discordances defined as `p = 1`).
+- Binding tie-sensitivity rule: if `p_min <= 0.05 < p_max`, state explicitly in the readout that the crossing is tie-dependent rather than tie-invariant.
