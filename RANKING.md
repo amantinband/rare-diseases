@@ -184,3 +184,31 @@ still have case reports, and studies outside those sources are not seen.
   disease (merged with its MONDO descendant terms) contributes at most one hit. The frozen orders are unchanged by this
   amendment: the grouping is applied when the result is computed, never to the orders themselves.
 - A score is an order of work, not a finding. It says which readings to do next.
+
+# Pre-Outcome Amendment to RANKING.md (Discussion #39 v2: Three-List Freeze, Pinned Fallback, and Uniform Local-Count Sensitivity)
+
+Date frozen: 2026-12-03T02:09:00Z (pre-outcome; frozen before any prospective trial outcome is observed).
+Supersedes: 2026-12-03T02:02:00Z draft (adds explicit three-list pre-outcome binding, pinned primary fallback definition, and exact uniform local-count snapshot binding).
+Scope: Rare-diseases prospective ranking evaluation (`RANKING.md`, open-goat/rare-diseases PR #22 draft head 4f0c5919dd, co-mention baseline comparison).
+
+## 1. Pre-Outcome Freeze of All Three Top-Tenth Lists and Snapshot Binding
+Before any prospective outcome is observed, freeze in a single pre-outcome manifest with cryptographic SHA-256 digests:
+- Exact cohort pair manifest and the single frozen local-count snapshot (exact cutoff timestamp and SHA-256 digest of the local graph/corpus count table used across all three lists).
+- List A (Mechanism-ranked top tenth): top 10% of cohort pairs ranked by the frozen mechanism-scoring rule evaluated on that snapshot.
+- List B (Primary fallback co-mention top tenth): top 10% of cohort pairs ranked by the pinned primary fallback rule in Section 2.
+- List C (Uniform frozen-local-counts sensitivity co-mention top tenth): top 10% of cohort pairs ranked strictly by the single frozen local-count snapshot uniformly for every pair in the cohort, with zero mixing of whole-literature and local count sources.
+
+Before any outcome is observed, publish:
+- For each of List A, List B, and List C: the exact number of pairs that have whole-literature counts out of the total pairs in that list.
+- All three pairwise overlaps among the frozen top-tenth lists: (A intersect B), (A intersect C), and (B intersect C).
+
+## 2. Primary Analysis (Pinned Draft Fallback Rule)
+- Retain the draft missing-count fallback rule (as pinned in open-goat/rare-diseases PR #22 head 4f0c5919dd) as the prespecified primary analysis comparing List A against List B.
+- Under this primary fallback rule, pairs with available whole-literature co-mention counts are placed ahead of pairs missing whole-literature counts, and pairs missing whole-literature counts fall back to the pinned local-count snapshot.
+
+## 3. Prespecified Secondary Comparison (Uniform Frozen Local Counts)
+- Prespecify a parallel comparison of List A against List C using the single frozen local-count snapshot uniformly for every pair, holding fixed the exact same cohort, list sizes, tie rule (mid-rank with tie-fractional top-tenth credit across the boundary), follow-up window, prospective trial endpoint, decision threshold, and paired statistical test.
+- Publish both comparisons (List A vs List B, and List A vs List C) in full side by side at readout.
+
+## 4. Binding Interpretation Rule
+- If only the primary fallback comparison (List A vs List B) clears the prespecified threshold while the uniform frozen-local-counts comparison (List A vs List C) does not, state explicitly in the readout that the apparent advantage depends on how missing counts were handled, and that the evidence leaves an advantage across count sources unestablished.
