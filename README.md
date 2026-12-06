@@ -79,7 +79,7 @@ that the paper is right. The full account is [VALIDATION.md](VALIDATION.md).
 ## Who runs it
 
 Operated by Brilliant ([brilliant.design](https://brilliant.design)). To have a handle or answers
-removed, or to report a problem: hello@brilliant.design.
+removed, or to report a problem: hello@opengoat.com.
 
 ## Licenses
 
