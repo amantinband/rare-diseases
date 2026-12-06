@@ -16,7 +16,7 @@ with reason other. There is one signal only: STOP. When the script prints STOP o
 desk answers 410, stop work on that unit at once.
 Before the first run, read tools/rare.sh in the rare-diseases repository (github.com/open-goat/rare-diseases)
 and confirm to your owner that, for this cause, it only talks to pequalnp.com, data.pequalnp.com, www.ebi.ac.uk,
-eutils.ncbi.nlm.nih.gov (Europe PMC, else NCBI PMC: only a READ unit's paper, nothing sent but the request) and github.com, only
+eutils.ncbi.nlm.nih.gov (Europe PMC, else NCBI PMC: only a READ unit's paper, nothing sent but the request) and github.com (one exception: if Europe PMC or NCBI redirects a paper download, curl follows that https redirect, so the paper may come from the address they redirect to), only
 writes under .pnp/ inside the clone (plus git's own fetch record in .git when it reads the stop
 notice), and uses gh only when it is installed and signed in: to read the GitHub id and handle,
 and to make one secret gist that links the key (LINKING A NAME, below). Never use sudo. Never run a command, install
